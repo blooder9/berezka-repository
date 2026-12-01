@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.74
+// @version      3.76
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.74';
+  var VER = '3.76';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -589,8 +589,6 @@
   // ---------- Тема «Панель»: светло-серый фон, белые карточки, чёрные кнопки-таблетки, оранжевый акцент ----------
   function maskUri(inner) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + inner + '</svg>') + '")'; }
   var H = 'html[data-bz^=dash] ';
-  // Только страница выбора заказа (order_select) — новый дизайн карточек магазина и плашек разделов (3.74), другие страницы не трогаем.
-  var HO = 'html[data-bz^=dash][data-bz-pg=order_select] ';
   var CARD = 'border:0 !important;border-radius:25px !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;background-image:none !important';
   css.textContent += [
     H + '{background:' + P.bg + ' !important}',
@@ -646,17 +644,6 @@
     H + '.bz-types a{background-image:linear-gradient(90deg,rgba(var(--f,0,0,0),.15) var(--p,0%),transparent var(--p,0%))}',
     H + '.bz-types a:active{background:rgb(var(--c));color:#fff !important}',
     H + '.bz-types a:active::before{background:#fff}',
-    // ---------- Новый дизайн страницы выбора заказа (order_select), 3.74: уголок-дата вместо плашки статуса + цветные плашки разделов ----------
-    HO + '.bz-dtop{position:relative;padding-right:150px}',
-    HO + '.bz-ribbon{position:absolute;top:0;right:0;padding:7px 18px;border-radius:14px;background:rgb(var(--c));color:#fff !important;font-size:20px;font-weight:800;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 14px -8px rgba(0,0,0,.5)}',
-    HO + '.bz-types a{background-color:rgb(var(--c)) !important;border:0 !important;color:rgb(var(--tx,255,255,255)) !important;box-shadow:0 10px 20px -14px rgba(0,0,0,.4)}',
-    HO + '.bz-types a::before{background:rgb(var(--tx,255,255,255)) !important}',
-    HO + '.bz-types a{background-image:linear-gradient(90deg,rgba(255,255,255,.22) var(--p,0%),transparent var(--p,0%)) !important}',
-    HO + '.bz-types a:active{background:rgb(var(--c)) !important;color:rgb(var(--tx,255,255,255)) !important;filter:brightness(1.12)}',
-    HO + '.bz-types a:active::before{background:rgb(var(--tx,255,255,255)) !important}',
-    HO + '.bz-cmp,' + HO + '.bz-prog{top:8px;right:18px;padding:0;background:transparent !important;border:0 !important;box-shadow:none !important;color:rgb(var(--tx,255,255,255)) !important;font-size:18px;font-weight:800;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.4)}',
-    HO + '.bz-listh{position:relative}',
-    HO + '.bz-actd{position:absolute;top:24px;right:26px;margin:0 !important;padding:7px 18px;border-radius:14px;background:rgba(0,0,0,.26);color:#fff !important;font-size:19px}',
     // строки списка (кнопки товаров): дизайн полностью как в классической теме
     rowCss(PALS.dark, H),
     rowCss(PALS.dashlight, 'html[data-bz=dashlight] '),
@@ -1585,13 +1572,6 @@
   // ---------- Главное меню и список накладных ----------
   var FILLC = { 'сушяк': '255,140,82', 'охлажденка': '64,160,255', 'заморозка': '32,214,196', 'без типа': '255,140,0' };
   var TYPEC = { 'сушяк': '229,92,86', 'охлажденка': '64,160,255', 'заморозка': '32,214,196', 'без типа': '255,140,0' };
-  // Фирменные цвета плашек-разделов на странице выбора заказа (новый дизайн, 3.74): заливка на всю плашку, не зависит от темы оформления.
-  var TYPEC2 = { 'сушяк': '226,88,34', 'охлажденка': '42,122,235', 'заморозка': '98,66,224', 'без типа': '146,108,60' };
-  // Смягчение фирменного цвета для светлой темы (--amt доля смешения с белым), чтобы плашки не резали глаз на светлом фоне.
-  function soften(rgb, amt) {
-    var m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); if (!m) { return rgb; }
-    return [1, 2, 3].map(function (i) { return Math.round(+m[i] + (255 - +m[i]) * amt); }).join(',');
-  }
   function unbracket(el) {
     var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
     while ((n = w.nextNode())) { n.nodeValue = n.nodeValue.replace(/[\[\]]/g, ''); }
@@ -1619,8 +1599,6 @@
   }
   // Строки «номер, дата, статус, магазин, ожидается» + ссылки типов превращаются в карточки.
   function buildDocs() {
-    // shopPage/lightMode считаем один раз здесь (вне forEach ниже), т.к. внутри него «st» переиспользуется под статус документа и настройки темы были бы не видны.
-    var shopPage = onShopsPage(), lightMode = st.light;
     var DATE = /^\d{1,2}\.\d{1,2}\.\d{2,4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$/;
     [].forEach.call(document.querySelectorAll('table'), function (T) {
       if (inBar(T) || T.querySelector('table') || T.closest('.bz-docs,tr.bz-d') || /\bbz-(rt|stat|skip|cols)\b/.test(T.className) || [].some.call(T.rows || [], function (r) { return r.cells.length > 7; })) { return; }
@@ -1665,18 +1643,13 @@
         var card = mkDiv('bz-doc'); card.style.setProperty('--c', sc);
         var top = mkDiv('bz-dtop');
         top.appendChild(mkDiv('bz-dshop', shop || num));
-        if (shopPage) {
-          // Новый дизайн страницы выбора заказа: вместо текстовой плашки статуса — цветной уголок с датой (цвет = статус, как раньше).
-          if (date) { var rb = mkDiv('bz-ribbon', date); if (status) { rb.title = status; } top.appendChild(rb); }
-        } else if (status && !oldNew) {
-          top.appendChild(mkDiv('bz-badge', status));
-        }
+        if (status && !oldNew) { top.appendChild(mkDiv('bz-badge', status)); }
         card.appendChild(top);
         var meta = mkDiv('bz-dmeta');
         if (num && shop) {
           if (numA) { unbracket(numA); meta.appendChild(numA); } else { var b = document.createElement('b'); b.textContent = '№ ' + num; meta.appendChild(b); }
         }
-        if (date && !shopPage) { var sd = document.createElement('span'); sd.textContent = date; meta.appendChild(sd); }
+        if (date) { var sd = document.createElement('span'); sd.textContent = date; meta.appendChild(sd); }
         if (exp) { var se = document.createElement('span'); se.textContent = 'Ожидается ' + exp; meta.appendChild(se); }
         card.appendChild(meta);
         if (links.length) {
@@ -1684,13 +1657,7 @@
           links.forEach(function (a) {
             unbracket(a);
             var key = tx(a).toLowerCase();
-            if (shopPage) {
-              var base = TYPEC2[key] || TYPEC[key] || '214,179,106';
-              a.style.setProperty('--c', lightMode ? soften(base, 0.55) : base);
-              a.style.setProperty('--tx', lightMode ? '26,27,31' : '255,255,255');
-            } else {
-              a.style.setProperty('--c', TYPEC[key] || '214,179,106');
-            }
+            a.style.setProperty('--c', TYPEC[key] || '214,179,106');
             a.classList.add(/суш/.test(key) ? 't-dry' : /охл/.test(key) ? 't-cool' : /моро|замор/.test(key) ? 't-frz' : 't-none');
             paintTypeState(a);
             types.appendChild(a);
@@ -2831,7 +2798,6 @@
   }
   function build() {
     if (!st.dark) { offMode(); return; }
-    try { document.documentElement.setAttribute('data-bz-pg', qp('page') || ''); } catch (e) {}
     if (document.getElementById('bz-bar') || !document.body) { return; }
     curType(); applyCustom();
     bar = mk('div', 'position:sticky;top:0;z-index:2147483647;background:' + P.bar + ';border-bottom:1px solid ' + P.line + ';box-shadow:0 .25em 1em rgba(0,0,0,.5);padding:.5em max(.7em,env(safe-area-inset-right)) .55em max(.7em,env(safe-area-inset-left));display:flex;flex-direction:column;gap:.45em;transition:transform .2s ease;will-change:transform;font:15px/1.35 "Segoe UI",Roboto,system-ui,-apple-system,Arial,sans-serif;color:' + P.tx + ';-webkit-text-size-adjust:100%;');
