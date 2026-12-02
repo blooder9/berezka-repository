@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.76
+// @version      3.77
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,8 +33,9 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.76';
-  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false };
+  var VER = '3.77';
+  // skin: 'new' — обновлённый дизайн (по умолчанию), 'old' — вид версии 3.76 (переключатель в меню «Оформление»).
+  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
     Object.keys(st).forEach(function (k) { if (sv[k] !== undefined) { st[k] = sv[k]; } });
@@ -742,6 +743,42 @@
     '.bz-ctop .bz-cl{overflow:hidden;text-overflow:ellipsis;font-size:18px}',
     '.bz-csum{margin:14px 0 0;font-size:27px;font-weight:700;color:' + P.tx + '}'
   ].join('\n');
+  // ---------- Новая тема (по умолчанию; переключатель «Оформление» → «Старая тема» возвращает ровно вид версии 3.76) ----------
+  // Ничего из старого блока «Панель» выше не меняется: эти правила — только добавка поверх него, активная лишь при
+  // data-bz-skin=new. У селектора на один атрибут больше, чем у H, поэтому он гарантированно сильнее независимо от
+  // порядка в таблице стилей. Разметка и вся логика (сортировка, бейджи, фильтры) не тронуты — меняется только CSS.
+  var N = 'html[data-bz^=dash][data-bz-skin=new] ';
+  var SUC = '34,197,94';   // зелёный «готово» — яснее по смыслу, чем прежний тревожно-оранжевый цвет плашки COMPLETED
+  css.textContent += [
+    // карточки и крупные блоки — мягче и крупнее скругления
+    N + '.bz-doc{border-radius:40px !important}',
+    N + '.bz-listh,' + N + '.bz-listh.bz-act{border-radius:36px !important}',
+    N + '.bz-listh.bz-act{background:linear-gradient(135deg,#ff7a46,#f2540f) !important}',
+    N + '.bz-types a{border-radius:28px !important}',
+    N + '.bz-badge{box-shadow:0 6px 14px -8px rgba(0,0,0,.35) !important}',
+    N + '#bz-bar{border-radius:0 0 40px 40px !important}',
+    N + '.bz-login,' + N + 'table.bz-login{border-radius:44px !important}',
+    N + '.bz-tile{border-radius:32px !important}',
+    N + '.bz-sc{border-radius:34px !important}',
+    N + '.bz-pkc,' + N + '.bz-pke,' + N + 'button.bz.bz-pkbtn{border-radius:28px !important}',
+    // значки разделов на карточке магазина: пилюля-чип с иконкой вместо плашки на фоне цвета раздела
+    N + '.bz-types a > .bz-cmp,' + N + '.bz-types a > .bz-prog{display:inline-flex;align-items:center;gap:6px;border-radius:999px !important;box-shadow:0 6px 14px -8px rgba(0,0,0,.4) !important;text-shadow:none !important}',
+    N + '.bz-types a > .bz-cmp{background:rgba(' + SUC + ',.22) !important;border:1px solid rgba(' + SUC + ',.6) !important;color:rgb(' + SUC + ') !important}',
+    N + '.bz-types a > .bz-cmp::before{content:"✓";font-weight:900}',
+    N + '.bz-types a > .bz-prog{background:' + P.bar + ' !important;border:1px solid ' + P.line + ' !important;color:' + P.tx + ' !important}',
+    N + '.bz-types a > .bz-prog::before{content:"";width:8px;height:8px;border-radius:50%;background:rgb(var(--c))}',
+    // «Прогресс сборки»: двойной градиент вместо плоского, крупнее проценты
+    N + '.bz-tiles > .bz-prog{border-radius:36px !important}',
+    N + '.bz-tiles > .bz-prog .tr i{background:linear-gradient(90deg,#ffd166,#ff7a46 55%,#f2540f) !important}',
+    N + '.bz-tiles > .bz-prog .k b{font-size:1.15em}',
+    // плитки «Позиций/Собрано/Осталось/Недобор»: крупнее цифры, мягче «Недобор»
+    N + '.bz-tile .v{font-size:58px}',
+    N + '.bz-tile.or{background:linear-gradient(135deg,#ff8a5c,#f2540f) !important}',
+    // нижняя панель инструментов: единая пилюля-группа, активная кнопка — заливкой без рамки
+    N + '.bz-icons{gap:2px !important;padding:6px;border-radius:22px;background:' + P.s2 + '}',
+    N + '.bz-icons button.bz{border-radius:16px !important}',
+    N + '.bz-icons button.bz:not(.bz-on):not(:active){border:0 !important;background:transparent !important}'
+  ].join('');
   function whenRoot(fn) {
     if (document.documentElement) { fn(); return; }
     var mo = new MutationObserver(function () { if (document.documentElement) { mo.disconnect(); fn(); } });
@@ -760,6 +797,7 @@
     var hd = document.head || document.documentElement;
     hd.appendChild(cssv); hd.appendChild(css); css.disabled = !st.dark;
     document.documentElement.setAttribute('data-bz', st.theme);
+    document.documentElement.setAttribute('data-bz-skin', st.skin);
     try { document.documentElement.setAttribute('data-bz-pg', new URL(location.href).searchParams.get('page') || ''); } catch (e) { }
     if (!document.getElementById('bz-bar')) {
       document.documentElement.setAttribute('data-bz-hold', '1');
@@ -874,7 +912,7 @@
 
   // ---------- Панель ----------
   var K = 1, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
-  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть']], bSort, sortOpen = false, sortInfo, bTheme;
+  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть']], bSort, sortOpen = false, sortInfo, bTheme, bSkin;
   var hasTable = false, hasItem = false, palRow, bPal, hint, swb = {}, ft = 0, bOrd = null, ordOn = false, drag = null;
 
   function calcK() {
@@ -2838,13 +2876,15 @@
     bLang = ib('', 'Язык страницы');
     setLangBtn();
     bTheme = ib('', 'Светлая тема'); setIco(bTheme, 'sun');
+    bSkin = ib('', 'Старая тема (3.76)'); setIco(bSkin, 'theme'); bSkin.classList.toggle('bz-on', st.skin === 'old');
     bRef = ib('', 'Обновить страницу'); setIco(bRef, 'refresh');
     bOrd = ib('', 'Порядок товаров в разделе (перетягивание)'); setIco(bOrd, 'drag'); bOrd.style.display = 'none';
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
     last = ib('', 'К списку'); setIco(last, 'back', '1.5em'); last.style.display = 'none';
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
-    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bDark);
+    icons.className = 'bz-icons';
+    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
     statRow = mk('div', 'display:flex;gap:.45em;align-items:center;');
     statRow.appendChild(last); statRow.appendChild(stats); statRow.appendChild(icons);
 
@@ -2895,6 +2935,7 @@
     // язык переключается на месте, без перезагрузки страницы
     bLang.addEventListener('click', function () { langSet(st.lang === '' ? 'ru' : st.lang === 'ru' ? 'en' : ''); });
     bTheme.addEventListener('click', function () { st.light = !st.light; save(); applyTheme(); });
+    bSkin.addEventListener('click', function () { st.skin = st.skin === 'old' ? 'new' : 'old'; save(); applyTheme(); });
     bDark.addEventListener('click', function () { st.dark = !st.dark; save(); say('Обновляю…', false); location.reload(); });
     bPal.addEventListener('click', function () { if (!paintOn && ordOn) { setOrd(false); } if (!paintOn && sortOpen) { sortOpen = false; layout(); } setPaint(!paintOn); });
     bOrd.addEventListener('click', function () { setOrd(!ordOn); });
@@ -3081,8 +3122,10 @@
   function applyTheme() {
     st.theme = st.light ? 'dashlight' : 'dashdark';
     try { document.documentElement.setAttribute('data-bz', st.theme); } catch (e) {}
+    try { document.documentElement.setAttribute('data-bz-skin', st.skin); } catch (e) {}
     themeColor();
     if (bTheme) { bTheme.classList.toggle('bz-on', !!st.light); bTheme.title = st.light ? 'Тёмная тема' : 'Светлая тема'; bTheme.setAttribute('aria-label', bTheme.title); }
+    if (bSkin) { bSkin.classList.toggle('bz-on', st.skin === 'old'); bSkin.title = st.skin === 'old' ? 'Новый дизайн' : 'Старая тема (3.76)'; bSkin.setAttribute('aria-label', bSkin.title); }
   }
   // Без увеличения при вводе текста: пока открыто поле, масштаб страницы закреплён на текущем значении (мета-тег живёт только это время).
   // Обработчики вешаются на document один раз за всё время (document переживает переходы без перезагрузки, см. swapDoc),
