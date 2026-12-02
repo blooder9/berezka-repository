@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.77
+// @version      3.78
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.77';
+  var VER = '3.78';
   // skin: 'new' — обновлённый дизайн (по умолчанию), 'old' — вид версии 3.76 (переключатель в меню «Оформление»).
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
@@ -350,6 +350,8 @@
     '.bz-dtop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}',
     '.bz-dshop{font-size:40px;font-weight:700;line-height:1.2;color:' + P.tx + ';min-width:0;word-break:break-word}',
     '.bz-badge{flex:none;padding:6px 18px;border-radius:999px;font-size:22px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:rgba(var(--c),.2);border:1px solid rgba(var(--c),.55);color:rgb(var(--c))}',
+    // стрелка «новый/старый магазин» (страница order_select, новая тема) — по умолчанию скрыта, не меняет старую тему
+    '.bz-arr{display:none;align-items:center;justify-content:center;flex:none}',
     '.bz-dmeta{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:27px;color:' + P.mu + '}',
     '.bz-dmeta b{font-weight:700;color:' + P.gold2 + ';font-family:' + MONO + '}',
     '.bz-dmeta a{color:' + P.gold2 + ' !important;font-family:' + MONO + ';font-weight:700}',
@@ -778,6 +780,24 @@
     N + '.bz-icons{gap:2px !important;padding:6px;border-radius:22px;background:' + P.s2 + '}',
     N + '.bz-icons button.bz{border-radius:16px !important}',
     N + '.bz-icons button.bz:not(.bz-on):not(:active){border:0 !important;background:transparent !important}'
+  ].join('');
+  // ---------- Страница списка магазинов (order_select) — по шаблону Figma «BEREZKA» ----------
+  // Активно только при data-bz-pg=order_select и новой теме: старая тема (3.76) и все прочие страницы не меняются.
+  // 1) Заморозка — фиолетовый цвет вместо бирюзового (--c/--f из JS инлайн-стилем перебиваются только тут, !important).
+  // 2) Плашки разделов — сплошная заливка цветом раздела во всю длину вместо тонкой подсветки, серый «остаток».
+  // 3) Счётчик «X | Y» / COMPLETED — обычным текстом в углу плашки, без отдельной пилюли.
+  // 4) Текстовый статус заменён на стрелку: зелёная вверх — самая новая дата в списке, оранжевая вниз — более старая.
+  var OS = 'html[data-bz^=dash][data-bz-skin=new][data-bz-pg=order_select] ';
+  var FRZC = '93,38,212';
+  css.textContent += [
+    OS + '.bz-types a.t-frz{--c:' + FRZC + ' !important;--f:' + FRZC + ' !important}',
+    OS + '.bz-types{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:14px !important}',
+    OS + '.bz-types a{flex:none !important;min-height:104px !important;padding:0 24px 0 82px !important;border:0 !important;border-radius:26px !important;background-color:#3a3a3a !important;background-image:linear-gradient(180deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.16)),linear-gradient(90deg,rgb(var(--c)) var(--p,0%),transparent var(--p,0%)) !important;box-shadow:none !important}',
+    OS + '.bz-types a:active{background-color:#3a3a3a !important}',
+    OS + '.bz-types a > .bz-cmp,' + OS + '.bz-types a > .bz-prog{position:absolute !important;top:16px !important;right:22px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:19px !important;font-weight:700 !important;letter-spacing:.02em !important;color:#fff !important;text-transform:none !important}',
+    OS + '.bz-types a > .bz-cmp{color:rgb(' + SUC + ') !important}',
+    OS + '.bz-badge{display:none !important}',
+    OS + '.bz-arr{display:inline-flex !important;color:rgb(var(--ac)) !important}'
   ].join('');
   function whenRoot(fn) {
     if (document.documentElement) { fn(); return; }
@@ -1682,6 +1702,10 @@
         var top = mkDiv('bz-dtop');
         top.appendChild(mkDiv('bz-dshop', shop || num));
         if (status && !oldNew) { top.appendChild(mkDiv('bz-badge', status)); }
+        // стрелка нового/старого магазина (видна вместо статуса только в новой теме на этой странице, см. CSS выше)
+        var arr = mkDiv('bz-arr'); arr.style.setProperty('--ac', oldNew ? '163,82,11' : '11,163,44');
+        var arrIco = ico(oldNew ? 'down' : 'up', '30px'); arrIco.style.strokeWidth = '3.2'; arr.appendChild(arrIco);
+        top.appendChild(arr);
         card.appendChild(top);
         var meta = mkDiv('bz-dmeta');
         if (num && shop) {
@@ -1709,7 +1733,7 @@
     });
   }
   // ---------- Страница выбора заказа: тихое фоновое обновление «собрано / надо» по разделам каждые 10 с ----------
-  var LIVE_MS = 10000, liveTm = 0, liveBusy = false;
+  var LIVE_MS = 3000, liveTm = 0, liveBusy = false;
   function onShopsPage() { return qp('page') === 'order_select'; }
   function liveGate() {
     if (document.hidden) { return false; }
