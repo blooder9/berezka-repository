@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.86
+// @version      3.87
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,8 +33,8 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.86';
-  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false };
+  var VER = '3.87';
+  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
     Object.keys(st).forEach(function (k) { if (sv[k] !== undefined) { st[k] = sv[k]; } });
@@ -165,7 +165,8 @@
       pre + 'tr.bz-r > td:nth-child(2)[data-sec]::before{content:attr(data-sec);display:block;margin:0 0 4px;font-family:inherit;font-size:26px;font-weight:600;line-height:1.2;letter-spacing:0;text-transform:none;color:' + Q.mu + '}',
       pre + 'tr.bz-r > td:nth-child(2) a{color:' + Q.gold2 + ' !important;font-family:' + MONO + ' !important;font-weight:700;display:inline-block;padding:12px 8px;margin:-12px -8px;text-decoration:none !important}',
       pre + 'tr.bz-r > td:nth-child(4),' + pre + 'tr.bz-r > td:nth-child(5){font-weight:700;font-size:38px;min-width:2.2em;text-align:center}',
-      pre + 'tr.bz-r > td:nth-child(5){color:' + Q.mu + ' !important}'
+      pre + 'tr.bz-r > td:nth-child(5){color:' + Q.mu + ' !important}',
+      pre + 'tr.bz-r > td:nth-child(6){font-weight:600;font-size:24px;min-width:2em;text-align:center;color:' + Q.mu + ' !important}'
     ];
     return (part === 1 ? a.slice(0, 1) : part === 2 ? a.slice(1) : a).join('');
   }
@@ -747,10 +748,11 @@
     '.bz-ctop .bz-cl{overflow:hidden;text-overflow:ellipsis;font-size:18px}',
     '.bz-csum{margin:14px 0 0;font-size:27px;font-weight:700;color:' + P.tx + '}'
   ].join('\n');
-  // ---------- Редизайн (единственное оформление — переключателя тем больше нет) ----------
-  // Ничего из блока «Панель» выше не меняется: эти правила — только добавка поверх него, применяется всегда.
-  // Разметка и вся логика (сортировка, бейджи, фильтры) не тронуты — меняется только CSS.
-  var N = 'html[data-bz^=dash] ';
+  // ---------- Редизайн (переключатель «Оформление» → «Старая тема (3.73)» возвращает дизайн сайта как есть) ----------
+  // Ничего из блока «Панель» выше не меняется: эти правила — только добавка поверх него, активная лишь при
+  // data-bz-skin=new. У селектора на один атрибут больше, чем у H, поэтому он гарантированно сильнее независимо от
+  // порядка в таблице стилей. Разметка и вся логика (сортировка, бейджи, фильтры) не тронуты — меняется только CSS.
+  var N = 'html[data-bz^=dash][data-bz-skin=new] ';
   var SUC = '34,197,94';   // зелёный «готово» — яснее по смыслу, чем прежний тревожно-оранжевый цвет плашки COMPLETED
   css.textContent += [
     // карточки и крупные блоки — мягче и крупнее скругления
@@ -765,6 +767,9 @@
     N + '.bz-sc{border-radius:34px !important}',
     N + '.bz-pkc,' + N + '.bz-pke,' + N + 'button.bz.bz-pkbtn{border-radius:28px !important}',
     // значки разделов на карточке магазина: пилюля-чип с иконкой вместо плашки на фоне цвета раздела
+    // текстовая плашка статуса и дублирующая дата в строке номера — только в старой теме (см. ниже), тут скрыты
+    N + '.bz-badge{display:none !important}',
+    N + '.bz-mdate{display:none !important}',
     N + '.bz-types a > .bz-cmp,' + N + '.bz-types a > .bz-prog{display:inline-flex;align-items:center;gap:6px;border-radius:999px !important;box-shadow:0 6px 14px -8px rgba(0,0,0,.4) !important;text-shadow:none !important}',
     N + '.bz-types a > .bz-cmp{background:rgba(' + SUC + ',.22) !important;border:1px solid rgba(' + SUC + ',.6) !important;color:rgb(' + SUC + ') !important}',
     N + '.bz-types a > .bz-cmp::before{content:"✓";font-weight:900}',
@@ -782,13 +787,15 @@
     N + '.bz-icons button.bz{border-radius:16px !important}',
     N + '.bz-icons button.bz:not(.bz-on):not(:active){border:0 !important;background:transparent !important}'
   ].join('');
+  // старая тема (3.73): дата+стрелка в углу карточки не нужна — статус и дата показываются как в плашке/строке номера (выше)
+  css.textContent += 'html[data-bz^=dash][data-bz-skin=old] .bz-ddate{display:none !important}';
   // ---------- Страница списка магазинов (order_select) — по шаблону Figma «BEREZKA» ----------
-  // Активно только на странице order_select, вне зависимости от темы (темы больше нет, оформление одно).
+  // Активно только на странице order_select и только в новой теме (data-bz-skin=new); «Старая тема (3.73)» — сайт как есть.
   // 1) У каждого раздела — свой градиент (см. ниже), иконка белая, своей формы под раздел.
   // 2) Плашки разделов — сплошная заливка цветом раздела во всю длину вместо тонкой подсветки, серый «остаток».
   // 3) Счётчик «надо | собрано» — обычным текстом в углу плашки, без отдельной пилюли.
   // 4) Текстовый статус заменён на дату + стрелку: зелёная вверх — самая новая дата в списке, оранжевая вниз — более старая.
-  var OS = 'html[data-bz^=dash][data-bz-pg=order_select] ';
+  var OS = 'html[data-bz^=dash][data-bz-skin=new][data-bz-pg=order_select] ';
   var FONT_A = '"Audiowide",' + FF, FONT_B = '"Bruno Ace",' + FF;
   // настоящие иконки разделов из Figma (Sheet/Cold/Snowflake/Type.svg, экспорт Inkscape/potrace — залитый силуэт, свой viewBox у каждой).
   // ICO_ARR — иконка стрелки (arow.svg) для статуса NEW/COMPLETED рядом с датой магазина; вторая (нижняя) ориентация — поворотом на 180° в CSS.
@@ -851,6 +858,11 @@
     OP + 'table.bz-scanbox input[type=submit]{background:' + P.s2 + ' !important;color:' + P.tx + ' !important;border:2px solid ' + P.ln3 + ' !important;box-shadow:none !important}',
     OP + 'table.bz-addbox input[type=submit]{background:' + P.s2 + ' !important;color:' + P.tx + ' !important;border:2px solid ' + P.ln3 + ' !important;box-shadow:none !important}'
   ].join('');
+  // ---------- Страница терминала (меню разделов) — без оранжевой полосы/подсветки слева у пунктов ----------
+  var OT = 'html[data-bz^=dash][data-bz-pg=terminal] ';
+  css.textContent += [
+    OT + 'input:not(.bz).bz-menu[type=button],' + OT + 'input:not(.bz).bz-menu[type=submit],' + OT + 'button:not(.bz).bz-menu{box-shadow:0 14px 30px -20px rgba(20,20,30,.4) !important}'
+  ].join('');
   function whenRoot(fn) {
     if (document.documentElement) { fn(); return; }
     var mo = new MutationObserver(function () { if (document.documentElement) { mo.disconnect(); fn(); } });
@@ -875,6 +887,7 @@
       hd.appendChild(fl);
     }
     document.documentElement.setAttribute('data-bz', st.theme);
+    document.documentElement.setAttribute('data-bz-skin', st.skin);
     try { document.documentElement.setAttribute('data-bz-pg', new URL(location.href).searchParams.get('page') || ''); } catch (e) { }
     if (!document.getElementById('bz-bar')) {
       document.documentElement.setAttribute('data-bz-hold', '1');
@@ -923,7 +936,7 @@
   function tx(x) { return x.textContent.trim().replace(/\s+/g, ' '); }
   function isProd(tr) {
     var td = tr.children;
-    return td.length === 5 && /^\d+$/.test(tx(td[0])) && !tr.querySelector('table') && !tr.closest('table.bz-docsrc');
+    return (td.length === 5 || td.length === 6) && /^\d+$/.test(tx(td[0])) && !tr.querySelector('table') && !tr.closest('table.bz-docsrc');
   }
   var coll = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
   var D = { div: 'block', span: 'inline', button: 'inline-flex' };
@@ -989,7 +1002,7 @@
 
   // ---------- Панель ----------
   var K = 1, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
-  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть']], bSort, sortOpen = false, sortInfo, bTheme;
+  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть'], ['rest', 'Остаток']], bSort, sortOpen = false, sortInfo, bTheme, bSkin;
   var hasTable = false, hasItem = false, palRow, bPal, hint, swb = {}, ft = 0, bOrd = null, ordOn = false, drag = null;
 
   function calcK() {
@@ -1418,6 +1431,60 @@
   function qp(n) { try { return new URL(location.href).searchParams.get(n) || ''; } catch (e) { return ''; } }
   function onItemPage() { return qp('page') === 'order' && !!qp('barcode'); }
   function onListPage() { return qp('page') === 'order' && !qp('barcode') && !!qp('doc_id'); }
+  // ---------- «Остаток на складе» (offers_rest): кэш по коду товара + догрузка недостающих ----------
+  var REST = {}, restSeq = 0, restWaiters = {};
+  function fetchRest(codes, seq) {
+    fetch('/br/shops/index.php?page=offers_movement&page2=offers_rest', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'filter_code=' + encodeURIComponent(codes.join(','))
+    }).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var tabs = doc.querySelectorAll('table');
+      for (var ti = 0; ti < tabs.length; ti++) {
+        var rr = tabs[ti].rows; if (!rr || !rr.length) { continue; }
+        var hdr = [].map.call(rr[0].cells, function (c) { return c.textContent.trim(); });
+        var ci = hdr.indexOf('Код'), ri = hdr.indexOf('Остаток на складе');
+        if (ci < 0 || ri < 0) { continue; }
+        for (var rj = 1; rj < rr.length; rj++) {
+          var dc = rr[rj].cells; if (dc.length <= ci || dc.length <= ri) { continue; }
+          REST[dc[ci].textContent.trim()] = dc[ri].textContent.trim();
+        }
+        break;
+      }
+    }).then(function () {
+      codes.forEach(function (code) {
+        var ws = restWaiters[code]; if (!ws) { return; }
+        delete restWaiters[code];
+        var v = REST.hasOwnProperty(code) ? REST[code] : '—';
+        ws.forEach(function (fn) { try { fn(v); } catch (e) {} });
+      });
+      if (seq === restSeq && onListPage()) { apply(); }
+    }).catch(function () {
+      codes.forEach(function (code) {
+        var ws = restWaiters[code]; if (!ws) { return; }
+        delete restWaiters[code];
+        ws.forEach(function (fn) { try { fn('—'); } catch (e) {} });
+      });
+    });
+  }
+  // Добавляет колонку «Остаток» (однократно) и заполняет её из кэша; возвращает коды, которых в кэше ещё нет.
+  function syncRestColumn(rows) {
+    var missing = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], c = r.children;
+      if (c.length === 5 && tx(c[1]) === 'Код' && tx(c[3]) === 'Надо') {
+        var th = document.createElement('td'); th.textContent = tl('Остаток'); r.appendChild(th); continue;
+      }
+      if ((c.length === 5 || c.length === 6) && /^\d+$/.test(tx(c[0])) && !r.querySelector('table') && !r.closest('table.bz-docsrc')) {
+        var cell = c[5]; if (!cell) { cell = document.createElement('td'); r.appendChild(cell); }
+        var code = tx(c[1]);
+        if (REST.hasOwnProperty(code)) { cell.textContent = REST[code]; }
+        else { if (!cell.textContent) { cell.textContent = '…'; } if (missing.indexOf(code) < 0) { missing.push(code); } }
+      }
+    }
+    return missing;
+  }
   function listUrl() {
     var u = new URL(location.href);
     ['barcode', 'code_next', 'action', 'offer_code', 'scan_time', 'picked_count'].forEach(function (k) { u.searchParams.delete(k); });
@@ -1627,13 +1694,17 @@
   function apply() {
     PROC = onListPage() ? procGet(qp('doc_id')) : {};
     var rows = [].slice.call(document.querySelectorAll('tr'));
+    if (onListPage()) {
+      var missingRest = syncRestColumn(rows);
+      if (missingRest.length) { restSeq++; fetchRest(missingRest, restSeq); }
+    }
     var us = [];
     rows.forEach(function (r) {
       if (!isProd(r)) { return; }
       var nx = r.nextElementSibling;
       var det = (nx && !isProd(nx) && nx.querySelector('table')) ? nx : null;
       var td = r.children;
-      us.push({ row: r, det: det, n: +tx(td[0]), code: tx(td[1]), name: tx(td[2]), need: tx(td[3]), have: tx(td[4]), kd: hlKind(tx(td[2])), short: isShort(tx(td[3]), tx(td[4]), PROC[r.id]) });
+      us.push({ row: r, det: det, n: +tx(td[0]), code: tx(td[1]), name: tx(td[2]), need: tx(td[3]), have: tx(td[4]), rest: td[5] ? tx(td[5]) : '', kd: hlKind(tx(td[2])), short: isShort(tx(td[3]), tx(td[4]), PROC[r.id]) });
     });
     hasTable = us.length > 0;
     layout();
@@ -1663,10 +1734,10 @@
     if (tbl) { tbl.classList.add('bz-tbl'); }
     sumTxt = tl('Позиций') + ' ' + us.length + ' · ' + tl('Надо') + ' ' + Math.round(sum * 1000) / 1000;
     tintRows();
-    var map = ['n', 'code', 'name', 'need', 'have'];
+    var map = ['n', 'code', 'name', 'need', 'have', 'rest'];
     for (var i = 0; i < rows.length; i++) {
       var c = rows[i].children;
-      if (c.length === 5 && tx(c[1]) === 'Код' && tx(c[3]) === 'Надо') {
+      if ((c.length === 5 || c.length === 6) && tx(c[1]) === 'Код' && tx(c[3]) === 'Надо') {
         rows[i].classList.add('bz-h');
         [].forEach.call(c, function (cell, idx) {
           cell.style.cursor = 'pointer';
@@ -1757,8 +1828,11 @@
         var card = mkDiv('bz-doc'); card.style.setProperty('--c', sc);
         var top = mkDiv('bz-dtop');
         top.appendChild(mkDiv('bz-dshop', shop || num));
-        // v3.85: текстовых плашек (ACCEPTING/NEW и т.п.) больше нет — у каждой карточки в правом верхнем углу
-        // всегда дата + стрелка (зелёная вверх — самая свежая дата в списке, оранжевая вниз — более старая или COMPLETED)
+        // Новая тема (v3.85+): текстовых плашек (ACCEPTING/NEW и т.п.) нет — у каждой карточки в правом верхнем углу
+        // дата + стрелка (зелёная вверх — самая свежая дата в списке, оранжевая вниз — более старая или COMPLETED).
+        // Старая тема (3.73, data-bz-skin=old): ровно как было на сайте изначально — текстовая плашка статуса и
+        // дата внутри строки с номером/магазином; оба варианта строятся всегда, CSS показывает нужный по теме.
+        if (status) { top.appendChild(mkDiv('bz-badge', status)); }
         if (date) {
           var sd = mkDiv('bz-ddate');
           var isOld = dd === dd && dd < maxDay;
@@ -1774,6 +1848,7 @@
         if (num && shop) {
           if (numA) { unbracket(numA); meta.appendChild(numA); } else { var b = document.createElement('b'); b.textContent = '№ ' + num; meta.appendChild(b); }
         }
+        if (date) { var sdm = mkDiv('bz-mdate', date); meta.appendChild(sdm); }
         if (exp) { var se = document.createElement('span'); se.textContent = 'Ожидается ' + exp; meta.appendChild(se); }
         card.appendChild(meta);
         if (links.length) {
@@ -2746,6 +2821,11 @@
       if (!seen) { name.push(v); }
     }
     if (!name.length || !kv.length) { return false; }
+    // «Остаток» (со склада) — вставляется между «Ед.изм» и «Уже собрано»; значение берётся из кэша REST или догружается.
+    var acode = (kv.filter(function (p) { return /Артикул/i.test(p[0]); })[0] || [])[1];
+    var eiIdx = -1;
+    for (var ki = 0; ki < kv.length; ki++) { if (/Ед\.?\s*изм/i.test(kv[ki][0])) { eiIdx = ki; break; } }
+    if (acode && eiIdx >= 0) { kv.splice(eiIdx + 1, 0, ['Остаток', REST.hasOwnProperty(acode) ? REST[acode] : '…']); }
     var secRE = /нет\s*в\s*наличии|нет\s*вналичии|пропустить/i;
     var all0 = [].slice.call(td.querySelectorAll('input,button,select,textarea'));
     // скрытые на странице элементы (например, форма редактирования) остаются скрытыми и на своём месте
@@ -2773,7 +2853,13 @@
     if (img) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
     var head = div('bz-head'), nm = div('bz-nm'), kvs = div('bz-kvs');
     nm.textContent = name.join(' ');
-    kv.forEach(function (p) { var d = div('bz-kv'); d.appendChild(span('k', p[0])); d.appendChild(span('v', p[1])); kvs.appendChild(d); });
+    var restValSpan = null;
+    kv.forEach(function (p) { var d = div('bz-kv'); var vEl = span('v', p[1]); d.appendChild(span('k', p[0])); d.appendChild(vEl); kvs.appendChild(d); if (p[0] === 'Остаток') { restValSpan = vEl; } });
+    if (acode && restValSpan && !REST.hasOwnProperty(acode)) {
+      if (!restWaiters[acode]) { restWaiters[acode] = []; }
+      restWaiters[acode].push(function (v) { restValSpan.textContent = v; });
+      if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
+    }
     head.appendChild(nm); head.appendChild(kvs); box.appendChild(head);
     var kd = hlKind(nm.textContent); if (kd) { head.classList.add(kd); head.__bzk = kd; }
     var qBox = null;
@@ -2961,6 +3047,7 @@
     bLang = ib('', 'Язык страницы');
     setLangBtn();
     bTheme = ib('', 'Светлая тема'); setIco(bTheme, 'sun');
+    bSkin = ib('', 'Старая тема (3.73)'); setIco(bSkin, 'theme'); bSkin.classList.toggle('bz-on', st.skin === 'old');
     bRef = ib('', 'Обновить страницу'); setIco(bRef, 'refresh');
     bOrd = ib('', 'Порядок товаров в разделе (перетягивание)'); setIco(bOrd, 'drag'); bOrd.style.display = 'none';
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
@@ -2968,7 +3055,7 @@
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
     icons.className = 'bz-icons';
-    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bDark);
+    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
     statRow = mk('div', 'display:flex;gap:.45em;align-items:center;');
     statRow.appendChild(last); statRow.appendChild(stats); statRow.appendChild(icons);
 
@@ -3019,6 +3106,7 @@
     // язык переключается на месте, без перезагрузки страницы
     bLang.addEventListener('click', function () { langSet(st.lang === '' ? 'ru' : st.lang === 'ru' ? 'en' : ''); });
     bTheme.addEventListener('click', function () { st.light = !st.light; save(); applyTheme(); });
+    bSkin.addEventListener('click', function () { st.skin = st.skin === 'old' ? 'new' : 'old'; save(); applyTheme(); });
     bDark.addEventListener('click', function () { st.dark = !st.dark; save(); say('Обновляю…', false); location.reload(); });
     bPal.addEventListener('click', function () { if (!paintOn && ordOn) { setOrd(false); } if (!paintOn && sortOpen) { sortOpen = false; layout(); } setPaint(!paintOn); });
     bOrd.addEventListener('click', function () { setOrd(!ordOn); });
@@ -3205,8 +3293,10 @@
   function applyTheme() {
     st.theme = st.light ? 'dashlight' : 'dashdark';
     try { document.documentElement.setAttribute('data-bz', st.theme); } catch (e) {}
+    try { document.documentElement.setAttribute('data-bz-skin', st.skin); } catch (e) {}
     themeColor();
     if (bTheme) { bTheme.classList.toggle('bz-on', !!st.light); bTheme.title = st.light ? 'Тёмная тема' : 'Светлая тема'; bTheme.setAttribute('aria-label', bTheme.title); }
+    if (bSkin) { bSkin.classList.toggle('bz-on', st.skin === 'old'); bSkin.title = st.skin === 'old' ? 'Новый дизайн' : 'Старая тема (3.73)'; bSkin.setAttribute('aria-label', bSkin.title); }
   }
   // Без увеличения при вводе текста: пока открыто поле, масштаб страницы закреплён на текущем значении (мета-тег живёт только это время).
   // Обработчики вешаются на document один раз за всё время (document переживает переходы без перезагрузки, см. swapDoc),
