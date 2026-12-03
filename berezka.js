@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.82
+// @version      3.84
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,9 +33,8 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.82';
-  // skin: 'new' — обновлённый дизайн (по умолчанию), 'old' — чистый вид версии 3.73 (переключатель в меню «Оформление»).
-  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
+  var VER = '3.84';
+  var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
     Object.keys(st).forEach(function (k) { if (sv[k] !== undefined) { st[k] = sv[k]; } });
@@ -350,8 +349,9 @@
     '.bz-dtop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}',
     '.bz-dshop{font-size:40px;font-weight:700;line-height:1.2;color:' + P.tx + ';min-width:0;word-break:break-word}',
     '.bz-badge{flex:none;padding:6px 18px;border-radius:999px;font-size:22px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:rgba(var(--c),.2);border:1px solid rgba(var(--c),.55);color:rgb(var(--c))}',
-    // стрелка «новый/старый магазин» (страница order_select, новая тема) — по умолчанию скрыта, не меняет старую тему
+    // стрелка «новый/старый магазин» рядом с датой (страница order_select) — по умолчанию скрыта, не трогает прочие страницы
     '.bz-arr{display:none;align-items:center;justify-content:center;flex:none}',
+    '.bz-ddate{display:inline-flex;align-items:center;gap:6px}',
     '.bz-dmeta{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:27px;color:' + P.mu + '}',
     '.bz-dmeta b{font-weight:700;color:' + P.gold2 + ';font-family:' + MONO + '}',
     '.bz-dmeta a{color:' + P.gold2 + ' !important;font-family:' + MONO + ';font-weight:700}',
@@ -591,6 +591,8 @@
   })).join('');
   // ---------- Тема «Панель»: светло-серый фон, белые карточки, чёрные кнопки-таблетки, оранжевый акцент ----------
   function maskUri(inner) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + inner + '</svg>') + '")'; }
+  // для настоящих иконок-силуэтов (залитый контур, свой viewBox, экспорт Inkscape/potrace) — без насильной 24x24/обводки
+  function maskUriFill(vb, inner) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='" + vb + "'>" + inner + '</svg>') + '")'; }
   var H = 'html[data-bz^=dash] ';
   var CARD = 'border:0 !important;border-radius:25px !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;background-image:none !important';
   css.textContent += [
@@ -745,16 +747,15 @@
     '.bz-ctop .bz-cl{overflow:hidden;text-overflow:ellipsis;font-size:18px}',
     '.bz-csum{margin:14px 0 0;font-size:27px;font-weight:700;color:' + P.tx + '}'
   ].join('\n');
-  // ---------- Новая тема (по умолчанию; переключатель «Оформление» → «Старая тема» возвращает ровно чистый вид версии 3.73) ----------
-  // Ничего из старого блока «Панель» выше не меняется: эти правила — только добавка поверх него, активная лишь при
-  // data-bz-skin=new. У селектора на один атрибут больше, чем у H, поэтому он гарантированно сильнее независимо от
-  // порядка в таблице стилей. Разметка и вся логика (сортировка, бейджи, фильтры) не тронуты — меняется только CSS.
-  var N = 'html[data-bz^=dash][data-bz-skin=new] ';
+  // ---------- Редизайн (единственное оформление — переключателя тем больше нет) ----------
+  // Ничего из блока «Панель» выше не меняется: эти правила — только добавка поверх него, применяется всегда.
+  // Разметка и вся логика (сортировка, бейджи, фильтры) не тронуты — меняется только CSS.
+  var N = 'html[data-bz^=dash] ';
   var SUC = '34,197,94';   // зелёный «готово» — яснее по смыслу, чем прежний тревожно-оранжевый цвет плашки COMPLETED
   css.textContent += [
     // карточки и крупные блоки — мягче и крупнее скругления
     N + '.bz-doc{border-radius:40px !important}',
-    N + '.bz-listh,' + N + '.bz-listh.bz-act{border-radius:36px !important}',
+    N + '.bz-listh,' + N + '.bz-listh.bz-act{border-radius:40px !important}',
     N + '.bz-listh.bz-act{background:linear-gradient(135deg,#ff7a46,#f2540f) !important}',
     N + '.bz-types a{border-radius:28px !important}',
     N + '.bz-badge{box-shadow:0 6px 14px -8px rgba(0,0,0,.35) !important}',
@@ -782,32 +783,48 @@
     N + '.bz-icons button.bz:not(.bz-on):not(:active){border:0 !important;background:transparent !important}'
   ].join('');
   // ---------- Страница списка магазинов (order_select) — по шаблону Figma «BEREZKA» ----------
-  // Активно только при data-bz-pg=order_select и новой теме: старая тема (3.73) и все прочие страницы не меняются.
-  // 1) Заморозка — фиолетовый цвет вместо бирюзового (--c/--f из JS инлайн-стилем перебиваются только тут, !important).
+  // Активно только на странице order_select, вне зависимости от темы (темы больше нет, оформление одно).
+  // 1) У каждого раздела — свой градиент (см. ниже), иконка белая, своей формы под раздел.
   // 2) Плашки разделов — сплошная заливка цветом раздела во всю длину вместо тонкой подсветки, серый «остаток».
-  // 3) Счётчик «X | Y» / COMPLETED — обычным текстом в углу плашки, без отдельной пилюли.
-  // 4) Текстовый статус заменён на стрелку: зелёная вверх — самая новая дата в списке, оранжевая вниз — более старая.
-  var OS = 'html[data-bz^=dash][data-bz-skin=new][data-bz-pg=order_select] ';
-  var FRZC = '93,38,212';
+  // 3) Счётчик «надо | собрано» — обычным текстом в углу плашки, без отдельной пилюли.
+  // 4) Текстовый статус заменён на дату + стрелку: зелёная вверх — самая новая дата в списке, оранжевая вниз — более старая.
+  var OS = 'html[data-bz^=dash][data-bz-pg=order_select] ';
   var FONT_A = '"Audiowide",' + FF, FONT_B = '"Bruno Ace",' + FF;
-  // цветные иконки разделов (как в шаблоне): лист — Сушняк, снежинка — Охлажденка, холодильник — Заморозка; «Без типа» оставляет ценник из базового блока «Панель»
-  var ICO_DRY = maskUri("<path d='M12 21c-4.5-1-8-4.7-8-9.8C4 6.3 8 3 12 3c3.6 0 6 2.6 6 6.2 0 6.6-4 11-6 11.8z'/><path d='M12 21V9'/>");
-  var ICO_COOL = maskUri("<path d='M12 2v20M3.5 7l17 10M20.5 7l-17 10'/><path d='M12 2l-2 2M12 2l2 2M12 22l-2-2M12 22l2-2M3.5 7l3 1M3.5 7l1-3M20.5 7l-3 1M20.5 7l-1-3M3.5 17l3-1M3.5 17l1 3M20.5 17l-3-1M20.5 17l-1 3'/>");
-  var ICO_FRZ = maskUri("<rect x='6' y='2' width='12' height='20' rx='2.5'/><path d='M6 9h12'/><path d='M8.5 5v2M8.5 12.5v3'/>");
+  // настоящие иконки разделов из Figma (Sheet/Cold/Snowflake/Type.svg, экспорт Inkscape/potrace — залитый силуэт, свой viewBox у каждой).
+  // ICO_ARR — иконка стрелки (arow.svg) для статуса NEW/COMPLETED рядом с датой магазина; вторая (нижняя) ориентация — поворотом на 180° в CSS.
+  var ICO_DRY = maskUriFill('0 0 677 538', "<g transform='translate(0.000000,538.000000) scale(0.100000,-0.100000)' fill='#000' stroke='none'><path d='M3107 4023 c-8 -16 -36 -86 -62 -158 -27 -71 -50 -132 -51 -134 -2 -2 -26 11 -54 29 -44 28 -54 31 -76 22 -24 -12 -24 -12 -24 -167 0 -85 -1 -155 -3 -155 -2 0 -41 15 -87 34 -90 36 -122 36 -128 -2 -2 -11 36 -145 83 -298 47 -154 88 -286 90 -294 7 -23 -192 186 -264 278 -66 83 -94 100 -120 69 -6 -8 -18 -52 -27 -98 -9 -46 -17 -86 -19 -88 -2 -1 -114 34 -249 79 -201 67 -249 79 -265 70 -12 -6 -21 -20 -21 -30 0 -11 54 -120 120 -241 66 -121 120 -224 120 -228 0 -5 -42 -34 -94 -65 -96 -57 -121 -86 -95 -111 8 -7 68 -35 134 -60 133 -53 297 -132 335 -163 l24 -20 -56 -36 c-69 -43 -180 -82 -268 -91 -36 -4 -71 -12 -77 -17 -38 -31 9 -78 150 -149 160 -81 356 -128 478 -115 l59 6 0 -41 c0 -65 13 -79 70 -79 94 0 195 54 308 164 l62 60 0 -267 c0 -166 4 -276 10 -288 12 -21 50 -25 68 -7 9 9 12 86 12 287 l0 274 63 -59 c116 -112 214 -164 307 -164 57 0 70 14 70 79 l0 41 59 -6 c122 -13 315 33 471 111 196 99 223 154 85 169 -110 13 -239 60 -304 113 l-24 20 32 22 c43 31 260 133 351 166 154 54 157 74 20 158 -52 31 -96 61 -98 66 -1 5 51 108 118 229 66 121 120 229 120 241 0 11 -9 25 -21 31 -16 9 -64 -3 -265 -70 -135 -45 -247 -80 -249 -79 -2 2 -10 42 -19 88 -9 46 -21 90 -27 98 -26 31 -54 14 -120 -69 -35 -45 -110 -130 -166 -188 -83 -85 -101 -99 -94 -75 5 17 45 148 90 293 45 145 81 273 79 284 -6 38 -38 38 -128 2 -46 -19 -85 -34 -87 -34 -2 0 -3 70 -3 155 l0 155 -25 12 c-22 10 -31 8 -71 -20 -24 -18 -48 -32 -52 -32 -4 0 -31 67 -61 148 -29 81 -58 153 -64 160 -17 22 -55 14 -70 -15z m83 -260 c43 -117 63 -153 84 -153 6 0 28 11 49 25 l37 26 0 -135 c0 -117 2 -137 19 -157 l19 -24 63 24 c104 38 100 38 89 5 -6 -16 -50 -157 -99 -314 -95 -304 -98 -320 -42 -320 52 0 191 116 321 269 47 55 88 100 91 100 3 1 11 -31 18 -69 9 -48 18 -73 31 -80 13 -7 71 9 226 60 115 39 212 69 216 68 4 -2 -40 -90 -98 -196 -58 -106 -104 -200 -102 -210 2 -9 35 -36 73 -59 39 -24 71 -47 73 -52 2 -5 -14 -15 -35 -21 -21 -7 -101 -43 -178 -81 -142 -69 -229 -128 -241 -164 -14 -42 147 -155 285 -200 l55 -18 -50 -25 c-125 -64 -284 -98 -404 -88 -41 3 -84 8 -96 12 -34 9 -54 -20 -54 -78 0 -50 0 -50 -27 -43 -54 13 -138 71 -220 153 -46 46 -83 87 -83 91 0 5 24 27 54 50 l54 42 113 -20 c124 -21 149 -17 149 23 0 34 -20 46 -100 58 -39 6 -68 14 -63 19 4 4 85 69 178 143 l170 136 97 0 c86 0 99 2 108 19 5 11 10 24 10 30 0 21 -33 41 -67 41 l-36 0 89 71 c102 81 115 100 89 129 -10 11 -24 20 -30 20 -7 0 -113 -81 -236 -179 -123 -99 -224 -178 -225 -178 -1 1 4 34 9 74 11 77 3 103 -33 103 -30 0 -40 -25 -61 -147 -12 -65 -22 -118 -22 -119 -1 0 -59 -46 -129 -102 -70 -56 -129 -102 -133 -102 -3 0 -5 140 -5 312 l0 312 85 87 c90 91 106 127 66 149 -28 15 -27 15 -92 -47 l-59 -56 0 232 c0 141 -4 240 -10 252 -6 11 -21 19 -35 19 -36 0 -45 -28 -45 -142 l0 -102 -58 57 c-58 58 -78 67 -100 45 -26 -26 -11 -54 73 -138 l85 -85 0 -448 c0 -247 -4 -447 -8 -445 -4 2 -65 48 -134 103 l-125 100 -21 118 c-21 121 -32 147 -62 147 -36 0 -44 -26 -33 -103 5 -40 10 -73 9 -74 -1 0 -102 79 -225 178 -123 98 -229 179 -236 179 -6 0 -20 -9 -30 -20 -26 -29 -13 -48 89 -129 l89 -71 -36 0 c-34 0 -67 -20 -67 -41 0 -6 5 -19 10 -30 9 -17 22 -19 108 -19 l97 0 170 -136 c94 -74 174 -139 178 -143 5 -5 -24 -13 -63 -19 -80 -12 -100 -24 -100 -58 0 -40 25 -44 149 -23 l113 20 54 -42 c30 -23 54 -46 54 -51 0 -5 -40 -49 -89 -97 -60 -60 -110 -99 -152 -120 -84 -42 -89 -41 -89 18 0 57 -21 86 -54 77 -130 -35 -346 -3 -500 76 l-50 25 55 18 c139 45 299 158 285 201 -3 12 -32 40 -64 64 -57 42 -283 157 -354 180 -46 14 -48 25 -5 46 63 32 117 75 117 92 -1 9 -48 103 -105 207 -57 105 -101 191 -97 193 4 1 101 -29 216 -68 155 -51 213 -67 226 -60 13 7 22 32 31 80 7 39 15 69 19 68 4 -2 35 -37 70 -78 137 -161 288 -290 341 -290 56 0 54 15 -51 349 -76 243 -94 312 -81 308 9 -3 44 -15 78 -28 61 -22 63 -22 83 -4 18 17 20 30 20 157 l0 139 37 -26 c21 -14 43 -25 49 -25 21 0 42 36 84 153 24 64 44 117 45 117 1 0 21 -53 45 -117z'/></g>");
+  var ICO_COOL = maskUriFill('0 0 229 238', "<g transform='translate(0.000000,238.000000) scale(0.100000,-0.100000)' fill='#000' stroke='none'><path d='M866 1518 c-12 -16 -16 -47 -16 -110 l0 -88 210 0 210 0 0 88 c0 136 7 132 -210 132 -173 0 -179 -1 -194 -22z m99 -108 c0 -25 -5 -36 -17 -38 -15 -3 -18 4 -18 38 0 34 3 41 18 38 12 -2 17 -13 17 -38z'/> <path d='M850 1112 c0 -229 -16 -212 210 -212 226 0 210 -17 210 212 l0 168 -210 0 -210 0 0 -168z m118 75 c3 -32 0 -37 -17 -37 -18 0 -21 6 -21 41 0 33 3 40 18 37 12 -2 18 -14 20 -41z'/></g>");
+  var ICO_FRZ = maskUriFill('0 0 115 106', "<g transform='translate(0.000000,106.000000) scale(0.100000,-0.100000)' fill='#000' stroke='none'><path d='M530 818 l0 -41 -23 21 -23 22 -22 -23 -22 -23 45 -44 c39 -39 45 -49 45 -87 0 -24 -3 -43 -8 -43 -4 0 -23 11 -43 24 -29 20 -38 34 -48 80 -7 31 -14 56 -16 56 -2 0 -16 -5 -30 -10 -22 -8 -26 -15 -22 -36 2 -13 2 -23 -2 -22 -60 32 -61 32 -76 12 -20 -27 -19 -32 17 -54 l32 -19 -27 -10 c-24 -9 -25 -13 -16 -39 l10 -29 54 15 c51 14 58 14 95 -3 22 -10 40 -21 40 -25 0 -4 -18 -15 -40 -25 -37 -17 -44 -17 -95 -3 l-54 15 -10 -29 c-9 -26 -8 -30 16 -39 l27 -10 -32 -19 c-36 -22 -37 -27 -17 -54 15 -20 16 -20 76 12 4 1 4 -9 2 -22 -4 -21 0 -28 22 -36 14 -5 28 -10 30 -10 2 0 9 25 16 56 10 46 19 60 48 80 20 13 39 24 43 24 5 0 8 -19 8 -43 0 -38 -6 -48 -45 -87 l-45 -44 22 -23 22 -23 23 22 23 21 0 -41 c0 -40 1 -42 30 -42 29 0 30 2 30 42 l0 41 23 -21 23 -22 22 23 22 23 -45 44 c-39 39 -45 49 -45 87 0 24 3 43 8 43 4 0 23 -11 43 -24 29 -20 38 -34 48 -80 7 -31 14 -56 16 -56 2 0 16 5 30 10 22 8 26 15 22 36 -2 13 -2 23 2 22 60 -32 61 -32 76 -12 20 27 19 32 -17 54 l-32 19 27 10 c24 9 25 13 16 39 l-10 29 -54 -15 c-51 -14 -58 -14 -95 3 -22 10 -40 21 -40 25 0 4 18 15 40 25 37 17 44 17 95 3 l54 -15 10 29 c9 26 8 30 -16 39 l-27 10 32 19 c36 22 37 27 17 54 -15 20 -16 20 -76 -12 -4 -1 -4 9 -2 22 4 21 0 28 -22 36 -14 5 -28 10 -30 10 -2 0 -9 -25 -16 -56 -10 -46 -19 -60 -48 -80 -20 -13 -39 -24 -43 -24 -5 0 -8 19 -8 43 0 38 6 48 45 87 l45 44 -22 23 -22 23 -23 -22 -23 -21 0 41 c0 40 -1 42 -30 42 -29 0 -30 -2 -30 -42z'/></g>");
+  var ICO_TYPE = maskUriFill('0 0 598 531', "<g transform='translate(0.000000,531.000000) scale(0.100000,-0.100000)' fill='#000' stroke='none'><path d='M2735 3751 c-29 -18 -1005 -994 -1077 -1076 -19 -22 -40 -50 -47 -62 -15 -30 -14 -109 3 -141 18 -34 1012 -1025 1044 -1042 32 -16 104 -15 135 2 37 19 1125 1095 1145 1132 15 28 17 80 17 556 0 493 -1 527 -19 563 -10 20 -33 47 -50 60 l-31 22 -545 3 c-519 2 -546 1 -575 -17z m781 -330 c113 -51 135 -192 43 -275 -70 -64 -167 -58 -232 13 -61 68 -58 168 7 229 55 52 115 63 182 33z'/></g>");
+  var ICO_ARR = maskUriFill('0 0 596 542', "<g transform='translate(0.000000,542.000000) scale(0.100000,-0.100000)' fill='#000' stroke='none'><path d='M2726 4095 c-31 -11 -156 -130 -569 -542 -356 -355 -535 -541 -548 -568 -59 -127 37 -275 178 -275 82 0 122 32 435 346 202 204 308 318 333 358 l35 60 0 -988 c0 -678 3 -1001 11 -1030 22 -87 107 -155 194 -156 53 0 121 35 159 83 l31 39 3 1031 2 1030 36 -59 c46 -78 631 -668 689 -695 22 -10 60 -19 85 -19 145 0 241 146 181 275 -26 56 -1050 1081 -1106 1106 -48 22 -96 23 -149 4z'/></g>");
   css.textContent += [
-    OS + '.bz-types a.t-frz{--c:' + FRZC + ' !important;--f:' + FRZC + ' !important}',
-    // сетка разделов и сами плашки — пропорции (высота/радиус/отступы) сняты напрямую с макета Figma
+    // сетка разделов и сами плашки — пропорции (высота/отступы) сняты напрямую с макета Figma
     OS + '.bz-types{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:18px !important}',
-    OS + '.bz-types a{flex:none !important;min-height:97px !important;padding:0 20px 0 64px !important;justify-content:flex-start !important;border:0 !important;border-radius:21px !important;background-color:#3a3a3a !important;background-image:linear-gradient(180deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.16)),linear-gradient(90deg,rgb(var(--c)) var(--p,0%),transparent var(--p,0%)) !important;box-shadow:none !important;font-size:30px !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;text-transform:none !important}',
-    OS + '.bz-types a:active{background-color:#3a3a3a !important}',
+    OS + '.bz-types a{flex:none !important;min-height:97px !important;padding:0 20px 0 64px !important;justify-content:flex-start !important;border:0 !important;border-radius:40px !important;box-shadow:none !important;font-size:30px !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;text-transform:none !important}',
+    // у каждого раздела — свой горизонтальный градиент (слева направо)
+    OS + '.bz-types a.t-dry{background:linear-gradient(90deg,#710101,#FF1E00) !important}',
+    OS + '.bz-types a.t-cool{background:linear-gradient(90deg,#14248D,#1F98D4) !important}',
+    OS + '.bz-types a.t-frz{background:linear-gradient(90deg,#34026B,#4A00C9) !important}',
+    OS + '.bz-types a.t-none{background:linear-gradient(90deg,#BA1C00,#F89F79) !important}',
+    OS + '.bz-types a:active{filter:brightness(.92) !important}',
     // иконка раздела — белая, своя форма под каждый раздел (по шаблону Figma)
     OS + '.bz-types a::before{left:20px !important;width:30px !important;height:30px !important;margin-top:-15px !important;background:#fff !important}',
     OS + '.bz-types a.t-dry::before{--ic:' + ICO_DRY + '}',
     OS + '.bz-types a.t-cool::before{--ic:' + ICO_COOL + '}',
     OS + '.bz-types a.t-frz::before{--ic:' + ICO_FRZ + '}',
+    OS + '.bz-types a.t-none::before{--ic:' + ICO_TYPE + '}',
+    // счётчик «надо | собрано» — просто цифры и символ в углу плашки, без фона и рамки
     OS + '.bz-types a > .bz-cmp,' + OS + '.bz-types a > .bz-prog{position:absolute !important;top:16px !important;right:22px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:18px !important;font-weight:700 !important;font-family:' + FONT_B + ' !important;letter-spacing:.02em !important;color:#fff !important;text-transform:none !important}',
     OS + '.bz-types a > .bz-cmp{color:rgb(' + SUC + ') !important}',
-    OS + '.bz-arr{display:inline-flex !important;color:rgb(var(--ac)) !important}',
+    // стрелка рядом с датой (вместо NEW): зелёная вверх — свежий, оранжевая вниз — старый/завершённый
+    OS + '.bz-arr{display:inline-flex !important;align-items:center !important}',
+    OS + '.bz-arr i{display:block !important;width:18px !important;height:18px !important;flex:none !important;background:rgb(var(--ac)) !important;-webkit-mask:' + ICO_ARR + ' center/contain no-repeat !important;mask:' + ICO_ARR + ' center/contain no-repeat !important}',
+    OS + '.bz-arr.bz-arr-down i{transform:rotate(180deg) !important}',
+    // счётчик «Собрать магазинов:» — без оранжевой заливки, как обычная карточка
+    OS + '.bz-listh.bz-act{background:' + P.s1 + ' !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:' + P.mu + ' !important}',
+    OS + '.bz-listh.bz-act b{color:' + P.tx + ' !important}',
+    // border-radius:40px везде на этой странице, включая поисковик
+    OS + 'input.bz-search{border-radius:40px !important}',
     // шрифты по шаблону: Audiowide — название магазина, Bruno Ace — числа и подписи
     OS + '.bz-dshop{font-family:' + FONT_A + ' !important;font-weight:400 !important;letter-spacing:.01em !important}',
     OS + '.bz-dmeta,' + OS + '.bz-dmeta b,' + OS + '.bz-dmeta a{font-family:' + FONT_B + ' !important;letter-spacing:.03em !important}',
@@ -839,7 +856,6 @@
       hd.appendChild(fl);
     }
     document.documentElement.setAttribute('data-bz', st.theme);
-    document.documentElement.setAttribute('data-bz-skin', st.skin);
     try { document.documentElement.setAttribute('data-bz-pg', new URL(location.href).searchParams.get('page') || ''); } catch (e) { }
     if (!document.getElementById('bz-bar')) {
       document.documentElement.setAttribute('data-bz-hold', '1');
@@ -954,7 +970,7 @@
 
   // ---------- Панель ----------
   var K = 1, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
-  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть']], bSort, sortOpen = false, sortInfo, bTheme, bSkin;
+  var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть']], bSort, sortOpen = false, sortInfo, bTheme;
   var hasTable = false, hasItem = false, palRow, bPal, hint, swb = {}, ft = 0, bOrd = null, ordOn = false, drag = null;
 
   function calcK() {
@@ -1569,7 +1585,8 @@
     if (!e || !e.tot) { return null; }
     return { tot: e.tot, got: Math.max(0, Math.min(e.tot, +e.got || 0)) };
   }
-  // Бейдж вида сборки (COMPLETED или «собрано / надо») и заливка кнопки — используется и при первой отрисовке, и при живом обновлении.
+  // Счётчик вида сборки («надо | собрано», просто цифры) и заливка кнопки — используется и при первой отрисовке, и при живом обновлении.
+  // Цвет (bz-cmp/bz-prog) по-прежнему различает «готово» (зелёный) и «в процессе» (обычный), текст теперь всегда цифры.
   var KEYOF = { 't-dry': 'сушяк', 't-cool': 'охлажденка', 't-frz': 'заморозка', 't-none': 'без типа' };
   function paintTypeState(a) {
     var href = a.getAttribute('href');
@@ -1578,11 +1595,9 @@
     var key = KEYOF[cls] || '';
     var tpv = typeProg(href);
     if (tpv > 0) { a.style.setProperty('--f', FILLC[key] || '255,140,0'); a.style.setProperty('--p', Math.round(tpv * 100) + '%'); } else { a.style.setProperty('--p', '0%'); }
-    if (typeDone(href)) {
-      var cm = document.createElement('span'); cm.className = 'bz-cmp'; cm.textContent = 'COMPLETED'; a.appendChild(cm);
-    } else {
-      var cnt = typeCounts(href);
-      if (cnt) { var pr = document.createElement('span'); pr.className = 'bz-prog'; pr.textContent = cnt.got + ' / ' + cnt.tot; a.appendChild(pr); }
+    var cnt = typeCounts(href);
+    if (cnt) {
+      var pr = document.createElement('span'); pr.className = typeDone(href) ? 'bz-cmp' : 'bz-prog'; pr.textContent = cnt.tot + '|' + cnt.got; a.appendChild(pr);
     }
   }
   function repaintAllTypes() {
@@ -1723,23 +1738,27 @@
         var card = mkDiv('bz-doc'); card.style.setProperty('--c', sc);
         var top = mkDiv('bz-dtop');
         top.appendChild(mkDiv('bz-dshop', shop || num));
-        // в новой теме NEW/COMPLETED показываются стрелкой (зелёная вверх — свежий NEW, оранжевая вниз — старый NEW/COMPLETED);
-        // остальные статусы (ACCEPT/PROGRESS/WORK/PICK) и старая тема всегда остаются с текстовой плашкой
-        var arrowHere = st.skin === 'new' && (code === 'NEW' || code === 'COMPLETED');
-        if (arrowHere) {
-          var arrDown = oldNew || code === 'COMPLETED';
-          var arr = mkDiv('bz-arr'); arr.style.setProperty('--ac', arrDown ? '163,82,11' : '11,163,44');
-          var arrIco = ico(arrDown ? 'down' : 'up', '30px'); arrIco.style.strokeWidth = '3.2'; arr.appendChild(arrIco);
-          top.appendChild(arr);
-        } else if (status && !oldNew) {
-          top.appendChild(mkDiv('bz-badge', status));
-        }
+        // NEW/COMPLETED вместо текстовой плашки показываются стрелкой рядом с датой (ниже, в .bz-dmeta);
+        // остальные статусы (ACCEPT/PROGRESS/WORK/PICK) остаются с текстовой плашкой здесь, как раньше
+        var arrowHere = code === 'NEW' || code === 'COMPLETED';
+        if (!arrowHere && status && !oldNew) { top.appendChild(mkDiv('bz-badge', status)); }
         card.appendChild(top);
         var meta = mkDiv('bz-dmeta');
         if (num && shop) {
           if (numA) { unbracket(numA); meta.appendChild(numA); } else { var b = document.createElement('b'); b.textContent = '№ ' + num; meta.appendChild(b); }
         }
-        if (date) { var sd = document.createElement('span'); sd.textContent = date; meta.appendChild(sd); }
+        if (date) {
+          var sd = mkDiv('bz-ddate');
+          if (arrowHere) {
+            // свежий (самая новая дата в списке) — зелёная стрелка вверх #0BA32C; старый NEW или COMPLETED — оранжевая вниз #BC671D
+            var arrDown = oldNew || code === 'COMPLETED';
+            var arr = mkDiv('bz-arr' + (arrDown ? ' bz-arr-down' : '')); arr.style.setProperty('--ac', arrDown ? '188,103,29' : '11,163,44');
+            arr.appendChild(document.createElement('i'));
+            sd.appendChild(arr);
+          }
+          sd.appendChild(document.createTextNode(date));
+          meta.appendChild(sd);
+        }
         if (exp) { var se = document.createElement('span'); se.textContent = 'Ожидается ' + exp; meta.appendChild(se); }
         card.appendChild(meta);
         if (links.length) {
@@ -2365,7 +2384,6 @@
       var ah = mkDiv('bz-listh bz-act');
       ah.appendChild(document.createTextNode('Собрать магазинов: '));
       var ab = document.createElement('b'); ab.textContent = dw.__act || 0; ah.appendChild(ab);
-      if (dw.__actDate) { var ad = document.createElement('span'); ad.className = 'bz-actd'; ad.textContent = (/^dash/.test(st.theme) ? '' : ' · ') + dw.__actDate; ah.appendChild(ad); }
       lh.parentNode.insertBefore(ah, lh);
       lh.textContent = 'Всего магазинов в сборке: ';
       var cb = document.createElement('b'); cb.textContent = dw.children.length; lh.appendChild(cb);
@@ -2928,7 +2946,6 @@
     bLang = ib('', 'Язык страницы');
     setLangBtn();
     bTheme = ib('', 'Светлая тема'); setIco(bTheme, 'sun');
-    bSkin = ib('', 'Старая тема (3.73)'); setIco(bSkin, 'theme'); bSkin.classList.toggle('bz-on', st.skin === 'old');
     bRef = ib('', 'Обновить страницу'); setIco(bRef, 'refresh');
     bOrd = ib('', 'Порядок товаров в разделе (перетягивание)'); setIco(bOrd, 'drag'); bOrd.style.display = 'none';
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
@@ -2936,7 +2953,7 @@
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
     icons.className = 'bz-icons';
-    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
+    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bDark);
     statRow = mk('div', 'display:flex;gap:.45em;align-items:center;');
     statRow.appendChild(last); statRow.appendChild(stats); statRow.appendChild(icons);
 
@@ -2987,7 +3004,6 @@
     // язык переключается на месте, без перезагрузки страницы
     bLang.addEventListener('click', function () { langSet(st.lang === '' ? 'ru' : st.lang === 'ru' ? 'en' : ''); });
     bTheme.addEventListener('click', function () { st.light = !st.light; save(); applyTheme(); });
-    bSkin.addEventListener('click', function () { st.skin = st.skin === 'old' ? 'new' : 'old'; save(); applyTheme(); });
     bDark.addEventListener('click', function () { st.dark = !st.dark; save(); say('Обновляю…', false); location.reload(); });
     bPal.addEventListener('click', function () { if (!paintOn && ordOn) { setOrd(false); } if (!paintOn && sortOpen) { sortOpen = false; layout(); } setPaint(!paintOn); });
     bOrd.addEventListener('click', function () { setOrd(!ordOn); });
@@ -3174,10 +3190,8 @@
   function applyTheme() {
     st.theme = st.light ? 'dashlight' : 'dashdark';
     try { document.documentElement.setAttribute('data-bz', st.theme); } catch (e) {}
-    try { document.documentElement.setAttribute('data-bz-skin', st.skin); } catch (e) {}
     themeColor();
     if (bTheme) { bTheme.classList.toggle('bz-on', !!st.light); bTheme.title = st.light ? 'Тёмная тема' : 'Светлая тема'; bTheme.setAttribute('aria-label', bTheme.title); }
-    if (bSkin) { bSkin.classList.toggle('bz-on', st.skin === 'old'); bSkin.title = st.skin === 'old' ? 'Новый дизайн' : 'Старая тема (3.73)'; bSkin.setAttribute('aria-label', bSkin.title); }
   }
   // Без увеличения при вводе текста: пока открыто поле, масштаб страницы закреплён на текущем значении (мета-тег живёт только это время).
   // Обработчики вешаются на document один раз за всё время (document переживает переходы без перезагрузки, см. swapDoc),
