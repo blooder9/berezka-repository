@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.84
+// @version      3.85
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.84';
+  var VER = '3.85';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -801,25 +801,33 @@
     // сетка разделов и сами плашки — пропорции (высота/отступы) сняты напрямую с макета Figma
     OS + '.bz-types{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:18px !important}',
     OS + '.bz-types a{flex:none !important;min-height:97px !important;padding:0 20px 0 64px !important;justify-content:flex-start !important;border:0 !important;border-radius:40px !important;box-shadow:none !important;font-size:30px !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;text-transform:none !important}',
-    // у каждого раздела — свой горизонтальный градиент (слева направо)
-    OS + '.bz-types a.t-dry{background:linear-gradient(90deg,#710101,#FF1E00) !important}',
-    OS + '.bz-types a.t-cool{background:linear-gradient(90deg,#14248D,#1F98D4) !important}',
-    OS + '.bz-types a.t-frz{background:linear-gradient(90deg,#34026B,#4A00C9) !important}',
-    OS + '.bz-types a.t-none{background:linear-gradient(90deg,#BA1C00,#F89F79) !important}',
+    // у каждого раздела — свой горизонтальный градиент, но залит он не весь сразу: слева направо, пропорционально
+    // проценту сборки (--p, 0%..100%, считается в paintTypeState); не начатый раздел — ровно серый (--p не задан = 0%)
+    OS + '.bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),' + P.trk + ' var(--p,0%),' + P.trk + ' 100%) !important}',
+    OS + '.bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),' + P.trk + ' var(--p,0%),' + P.trk + ' 100%) !important}',
+    OS + '.bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),' + P.trk + ' var(--p,0%),' + P.trk + ' 100%) !important}',
+    OS + '.bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),' + P.trk + ' var(--p,0%),' + P.trk + ' 100%) !important}',
     OS + '.bz-types a:active{filter:brightness(.92) !important}',
-    // иконка раздела — белая, своя форма под каждый раздел (по шаблону Figma)
-    OS + '.bz-types a::before{left:20px !important;width:30px !important;height:30px !important;margin-top:-15px !important;background:#fff !important}',
+    // иконка раздела — белая, своя форма под каждый раздел (по шаблону Figma), увеличена ~в 2.5 раза (с 30 до 75px)
+    OS + '.bz-types a{padding-left:120px !important}',
+    OS + '.bz-types a::before{left:22px !important;width:75px !important;height:75px !important;margin-top:-37.5px !important;background:#fff !important}',
     OS + '.bz-types a.t-dry::before{--ic:' + ICO_DRY + '}',
     OS + '.bz-types a.t-cool::before{--ic:' + ICO_COOL + '}',
     OS + '.bz-types a.t-frz::before{--ic:' + ICO_FRZ + '}',
     OS + '.bz-types a.t-none::before{--ic:' + ICO_TYPE + '}',
-    // счётчик «надо | собрано» — просто цифры и символ в углу плашки, без фона и рамки
+    // счётчик «надо | собрано» — просто цифры и символ в углу плашки, без фона и рамки; при полной сборке
+    // остаётся таким же белым, без галочки и без зелёного цвета (их отличает только сам прогресс-фон раздела)
     OS + '.bz-types a > .bz-cmp,' + OS + '.bz-types a > .bz-prog{position:absolute !important;top:16px !important;right:22px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:18px !important;font-weight:700 !important;font-family:' + FONT_B + ' !important;letter-spacing:.02em !important;color:#fff !important;text-transform:none !important}',
-    OS + '.bz-types a > .bz-cmp{color:rgb(' + SUC + ') !important}',
-    // стрелка рядом с датой (вместо NEW): зелёная вверх — свежий, оранжевая вниз — старый/завершённый
+    OS + '.bz-types a > .bz-cmp::before{content:none !important}',
+    // стрелка рядом с датой (вместо NEW/ACCEPTING и т.п.): зелёная вверх — свежий, оранжевая вниз — старый/завершённый
     OS + '.bz-arr{display:inline-flex !important;align-items:center !important}',
     OS + '.bz-arr i{display:block !important;width:18px !important;height:18px !important;flex:none !important;background:rgb(var(--ac)) !important;-webkit-mask:' + ICO_ARR + ' center/contain no-repeat !important;mask:' + ICO_ARR + ' center/contain no-repeat !important}',
     OS + '.bz-arr.bz-arr-down i{transform:rotate(180deg) !important}',
+    // дата + стрелка теперь в правом верхнем углу карточки (рядом с названием магазина), а не под номером
+    OS + '.bz-dtop{align-items:center !important}',
+    OS + '.bz-ddate{flex:none !important;color:' + P.mu + ' !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;font-size:24px !important}',
+    // убрана оранжевая полоса слева у карточки магазина
+    OS + '.bz-doc::before{display:none !important}',
     // счётчик «Собрать магазинов:» — без оранжевой заливки, как обычная карточка
     OS + '.bz-listh.bz-act{background:' + P.s1 + ' !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:' + P.mu + ' !important}',
     OS + '.bz-listh.bz-act b{color:' + P.tx + ' !important}',
@@ -1597,7 +1605,7 @@
     if (tpv > 0) { a.style.setProperty('--f', FILLC[key] || '255,140,0'); a.style.setProperty('--p', Math.round(tpv * 100) + '%'); } else { a.style.setProperty('--p', '0%'); }
     var cnt = typeCounts(href);
     if (cnt) {
-      var pr = document.createElement('span'); pr.className = typeDone(href) ? 'bz-cmp' : 'bz-prog'; pr.textContent = cnt.tot + '|' + cnt.got; a.appendChild(pr);
+      var pr = document.createElement('span'); pr.className = typeDone(href) ? 'bz-cmp' : 'bz-prog'; pr.textContent = cnt.tot + ' | ' + cnt.got; a.appendChild(pr);
     }
   }
   function repaintAllTypes() {
@@ -1738,26 +1746,22 @@
         var card = mkDiv('bz-doc'); card.style.setProperty('--c', sc);
         var top = mkDiv('bz-dtop');
         top.appendChild(mkDiv('bz-dshop', shop || num));
-        // NEW/COMPLETED вместо текстовой плашки показываются стрелкой рядом с датой (ниже, в .bz-dmeta);
-        // остальные статусы (ACCEPT/PROGRESS/WORK/PICK) остаются с текстовой плашкой здесь, как раньше
-        var arrowHere = code === 'NEW' || code === 'COMPLETED';
-        if (!arrowHere && status && !oldNew) { top.appendChild(mkDiv('bz-badge', status)); }
+        // v3.85: текстовых плашек (ACCEPTING/NEW и т.п.) больше нет — у каждой карточки в правом верхнем углу
+        // всегда дата + стрелка (зелёная вверх — самая свежая дата в списке, оранжевая вниз — более старая или COMPLETED)
+        if (date) {
+          var sd = mkDiv('bz-ddate');
+          var isOld = dd === dd && dd < maxDay;
+          var arrDown = isOld || code === 'COMPLETED';
+          var arr = mkDiv('bz-arr' + (arrDown ? ' bz-arr-down' : '')); arr.style.setProperty('--ac', arrDown ? '188,103,29' : '11,163,44');
+          arr.appendChild(document.createElement('i'));
+          sd.appendChild(arr);
+          sd.appendChild(document.createTextNode(date));
+          top.appendChild(sd);
+        }
         card.appendChild(top);
         var meta = mkDiv('bz-dmeta');
         if (num && shop) {
           if (numA) { unbracket(numA); meta.appendChild(numA); } else { var b = document.createElement('b'); b.textContent = '№ ' + num; meta.appendChild(b); }
-        }
-        if (date) {
-          var sd = mkDiv('bz-ddate');
-          if (arrowHere) {
-            // свежий (самая новая дата в списке) — зелёная стрелка вверх #0BA32C; старый NEW или COMPLETED — оранжевая вниз #BC671D
-            var arrDown = oldNew || code === 'COMPLETED';
-            var arr = mkDiv('bz-arr' + (arrDown ? ' bz-arr-down' : '')); arr.style.setProperty('--ac', arrDown ? '188,103,29' : '11,163,44');
-            arr.appendChild(document.createElement('i'));
-            sd.appendChild(arr);
-          }
-          sd.appendChild(document.createTextNode(date));
-          meta.appendChild(sd);
         }
         if (exp) { var se = document.createElement('span'); se.textContent = 'Ожидается ' + exp; meta.appendChild(se); }
         card.appendChild(meta);
