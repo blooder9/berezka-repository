@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.88
+// @version      3.89
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.88';
+  var VER = '3.89';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -287,14 +287,20 @@
     '.bz-card{display:flex;flex-direction:column;gap:18px;width:100%;box-sizing:border-box}',
     '.bz-pic{text-align:center}',
     '.bz-pic img{display:inline-block;max-width:100% !important;width:auto !important;height:auto !important;max-height:480px;border-radius:22px;background:#fff;border:1px solid ' + P.line + '}',
+    // загрузчик картинки — занимает место будущего фото (как «нет фото»), три прыгающих кружка
+    '.bz-ldots{display:flex;align-items:center;justify-content:center;gap:6px;width:280px;height:280px;max-width:100%;margin:0 auto;background:#fff;border-radius:22px;border:1px solid ' + P.line + ';box-sizing:border-box}',
+    '.bz-ldot{width:28px;height:28px;border-radius:50%;background:crimson;animation:bzbnc .6s infinite alternate}',
+    '.bz-ldot:nth-child(2){animation-delay:.2s}',
+    '.bz-ldot:nth-child(3){animation-delay:.3s}',
+    '@keyframes bzbnc{from{opacity:1;transform:translateY(0)}to{opacity:.2;transform:translateY(-28px)}}',
     '.bz-head{background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:22px;padding:14px 12px;text-align:center}',
     '.bz-nm{font-size:44px;font-weight:700;line-height:1.25;padding:8px 8px 10px;text-align:center;color:' + P.tx + '}',
     '.bz-kvs{display:flex;flex-wrap:wrap;justify-content:center}',
     // компактный ряд реквизитов карточки (Артикул/Ед.изм/Остаток/Уже собрано) — всегда в одну строку, без переноса
     '.bz-kvs-1line{flex-wrap:nowrap;gap:2px}',
     '.bz-kv-c{flex:1 1 0;min-width:0;padding:8px 3px}',
-    '.bz-kv-c .k{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
-    '.bz-kv-c .v{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
+    '.bz-kv-c .k{font-size:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
+    '.bz-kv-c .v{font-size:48px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
     '.bz-head.bz-w{background-image:linear-gradient(rgba(255,140,0,.3),rgba(255,140,0,.3)) !important}',
     '.bz-head.bz-v{background-image:linear-gradient(rgba(64,160,255,.3),rgba(64,160,255,.3)) !important}',
     '.bz-qty{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:22px;padding:22px;font-size:32px;font-weight:700;color:' + P.gold2 + '}',
@@ -1461,17 +1467,90 @@
       codes.forEach(function (code) {
         var ws = restWaiters[code]; if (!ws) { return; }
         delete restWaiters[code];
-        var v = REST.hasOwnProperty(code) ? REST[code] : '—';
-        ws.forEach(function (fn) { try { fn(v); } catch (e) {} });
+        ws.forEach(function (fn) { try { fn(); } catch (e) {} });
       });
       if (seq === restSeq && onListPage()) { apply(); }
     }).catch(function () {
       codes.forEach(function (code) {
         var ws = restWaiters[code]; if (!ws) { return; }
         delete restWaiters[code];
-        ws.forEach(function (fn) { try { fn('—'); } catch (e) {} });
+        ws.forEach(function (fn) { try { fn(); } catch (e) {} });
       });
     });
+  }
+  // ---------- «Живой» остаток: из «Остаток на складе» (REST) вычитаем «Кол-во (собрано)» по всем открытым
+  // накладным склада Warehouse (статус NEW/PICKED) — печать каждой из них отдаёт актуальное (редактируется
+  // «мгновенно») собранное количество. Список накладных + печать каждой — тяжёлые запросы, поэтому кэш на SHIP_TTL.
+  var SHIP = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
+  var SHIP_TTL = 90000;
+  function parseShipmentDocs(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var tabs = doc.querySelectorAll('table');
+    for (var ti = 0; ti < tabs.length; ti++) {
+      var rows = tabs[ti].rows; if (!rows || rows.length < 3) { continue; }
+      var hdr = [].map.call(rows[0].cells, function (c) { return c.textContent.trim(); });
+      var iSt = hdr.indexOf('Статус'), iWh = hdr.indexOf('Склад отгрузки'), iDoc = hdr.indexOf('Документ');
+      if (iSt < 0 || iWh < 0 || iDoc < 0) { continue; }
+      var out = [];
+      for (var ri = 2; ri < rows.length; ri++) {
+        var c = rows[ri].cells; if (c.length <= iSt || c.length <= iWh || c.length <= iDoc) { continue; }
+        var status = c[iSt].textContent.trim(), wh = c[iWh].textContent.trim();
+        if (!/^(NEW|PICKED)$/.test(status) || wh !== 'Warehouse') { continue; }
+        var a = c[iDoc].querySelector('a[href*="print_doc.php"]'); if (!a) { continue; }
+        var m = /doc_id=([^&]+)&hash=([0-9a-f]+)/.exec(a.getAttribute('href') || '');
+        if (m) { out.push({ id: m[1], hash: m[2] }); }
+      }
+      return out;
+    }
+    return [];
+  }
+  function addPrintDocSums(html, into) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var tabs = doc.querySelectorAll('table');
+    for (var ti = 0; ti < tabs.length; ti++) {
+      var rows = tabs[ti].rows; if (!rows || !rows.length) { continue; }
+      var hdr = [].map.call(rows[0].cells, function (c) { return c.textContent.trim(); });
+      var iCode = hdr.indexOf('Код'), iSob = hdr.indexOf('Кол-во (собрано)');
+      if (iCode < 0 || iSob < 0) { continue; }
+      for (var ri = 1; ri < rows.length; ri++) {
+        var c = rows[ri].cells; if (c.length <= iCode || c.length <= iSob) { continue; }
+        var code = c[iCode].textContent.trim(); if (!code) { continue; }
+        var qty = parseFloat((c[iSob].textContent.trim() || '0').replace(',', '.')) || 0;
+        into[code] = (into[code] || 0) + qty;
+      }
+      return;
+    }
+  }
+  function ensureShip(cb) {
+    if (shipReady && (Date.now() - shipAt) < SHIP_TTL) { if (cb) { cb(); } return; }
+    if (cb) { shipSubs.push(cb); }
+    if (shipPending) { return; }
+    shipPending = true;
+    fetch('/br/shops/index.php?page=load_shipment&page2=load_shipment', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var docs = parseShipmentDocs(html), ns = {};
+        return Promise.all(docs.map(function (d) {
+          return fetch('/br/shops/print_doc.php?doc_id=' + encodeURIComponent(d.id) + '&hash=' + encodeURIComponent(d.hash), { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { return r.text(); })
+            .then(function (html2) { addPrintDocSums(html2, ns); })
+            .catch(function () {});
+        })).then(function () { SHIP = ns; });
+      })
+      .catch(function () {})
+      .then(function () {
+        shipReady = true; shipAt = Date.now(); shipPending = false;
+        var subs = shipSubs; shipSubs = [];
+        subs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      });
+  }
+  // «Остаток на складе» (REST) минус «собрано» по открытым накладным (SHIP) — то, что показываем в хенди.
+  function liveRest(code) {
+    if (!REST.hasOwnProperty(code)) { return null; }
+    var base = parseFloat(String(REST[code]).replace(',', '.'));
+    if (isNaN(base)) { return REST[code]; }
+    var sub = SHIP.hasOwnProperty(code) ? SHIP[code] : 0;
+    return String(Math.round((base - sub) * 100) / 100);
   }
   // Добавляет колонку «Остаток» (однократно) и заполняет её из кэша; возвращает коды, которых в кэше ещё нет.
   function syncRestColumn(rows) {
@@ -1484,7 +1563,7 @@
       if ((c.length === 5 || c.length === 6) && /^\d+$/.test(tx(c[0])) && !r.querySelector('table') && !r.closest('table.bz-docsrc')) {
         var cell = c[5]; if (!cell) { cell = document.createElement('td'); r.appendChild(cell); }
         var code = tx(c[1]);
-        if (REST.hasOwnProperty(code)) { cell.textContent = REST[code]; }
+        if (REST.hasOwnProperty(code)) { cell.textContent = shipReady ? liveRest(code) : '…'; }
         else { if (!cell.textContent) { cell.textContent = '…'; } if (missing.indexOf(code) < 0) { missing.push(code); } }
       }
     }
@@ -1702,6 +1781,7 @@
     if (onListPage()) {
       var missingRest = syncRestColumn(rows);
       if (missingRest.length) { restSeq++; fetchRest(missingRest, restSeq); }
+      if (!shipAskedOnce) { shipAskedOnce = true; ensureShip(function () { if (onListPage()) { apply(); } }); }
     }
     var us = [];
     rows.forEach(function (r) {
@@ -2830,7 +2910,7 @@
     var acode = (kv.filter(function (p) { return /Артикул/i.test(p[0]); })[0] || [])[1];
     var eiIdx = -1;
     for (var ki = 0; ki < kv.length; ki++) { if (/Ед\.?\s*изм/i.test(kv[ki][0])) { eiIdx = ki; break; } }
-    if (acode && eiIdx >= 0) { kv.splice(eiIdx + 1, 0, ['Остаток', REST.hasOwnProperty(acode) ? REST[acode] : '…']); }
+    if (acode && eiIdx >= 0) { kv.splice(eiIdx + 1, 0, ['Остаток', (REST.hasOwnProperty(acode) && shipReady) ? liveRest(acode) : '…']); }
     var secRE = /нет\s*в\s*наличии|нет\s*вналичии|пропустить/i;
     var all0 = [].slice.call(td.querySelectorAll('input,button,select,textarea'));
     // скрытые на странице элементы (например, форма редактирования) остаются скрытыми и на своём месте
@@ -2854,24 +2934,35 @@
     var span = function (cls, text) { var d = document.createElement('span'); d.className = cls; d.textContent = text; return d; };
     var ct = td.querySelector('#commentText');
     var box = div('bz-card');
+    // пока грузится картинка (своя или подмена на berezka.cy) — на её месте три прыгающих кружка,
+    // чтобы не было «прыжка» разметки; done()/next() используются во всех трёх сценариях ниже
+    var bzPicLoad = function (im, picCode, origSrc, removeEl) {
+      var loader = div('bz-ldots');
+      loader.appendChild(div('bz-ldot')); loader.appendChild(div('bz-ldot')); loader.appendChild(div('bz-ldot'));
+      im.parentNode.insertBefore(loader, im);
+      im.style.display = 'none';
+      var done = function () { if (loader.parentNode) { loader.parentNode.removeChild(loader); } im.style.display = ''; };
+      var n = 0;
+      var next = function () {
+        n++;
+        if (n === 1) { im.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.jpg'; }
+        else if (n === 2) { im.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.png'; }
+        else if (n === 3 && origSrc) { im.src = origSrc; }
+        else { done(); if (removeEl && removeEl.parentNode) { removeEl.parentNode.removeChild(removeEl); } }
+      };
+      im.addEventListener('load', done);
+      im.addEventListener('error', next);
+      next();
+    };
     // картинка товара: обычно лежит не в самой карточке, а в соседней ячейке той же строки
     // (там же, где и секундарные кнопки «НЕТ В НАЛИЧИИ»/«ПРОПУСТИТЬ») — её и используем как есть,
     // её место в разметке (.bz-c-img, выше карточки) не трогаем, только меняем src
     var img = td.querySelector('img') || (td.parentElement && td.parentElement.querySelector('img'));
     if (img && acode) {
       if (img.parentElement === td) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
-      var origSrc = img.src;
       var picCode = String(acode).replace(/\D/g, '');
       while (picCode.length < 7) { picCode = '0' + picCode; }
-      var picTry = 0;
-      var picNext = function () {
-        picTry++;
-        if (picTry === 1) { img.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.jpg'; }
-        else if (picTry === 2) { img.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.png'; }
-        else { img.src = origSrc; }
-      };
-      img.addEventListener('error', picNext);
-      picNext();
+      bzPicLoad(img, picCode, img.src, null);
     } else if (img) {
       var pic0 = div('bz-pic'); pic0.appendChild(img); box.appendChild(pic0);
     } else if (acode) {
@@ -2880,25 +2971,25 @@
       var pim = document.createElement('img'); pim.alt = ''; pim.loading = 'lazy';
       var picCode2 = String(acode).replace(/\D/g, '');
       while (picCode2.length < 7) { picCode2 = '0' + picCode2; }
-      var picTry2 = 0;
-      var picNext2 = function () {
-        picTry2++;
-        if (picTry2 === 1) { pim.src = 'https://berezka.cy/images/berezka/' + picCode2 + '_1.jpg'; }
-        else if (picTry2 === 2) { pim.src = 'https://berezka.cy/images/berezka/' + picCode2 + '_1.png'; }
-        else if (pic2.parentNode) { pic2.parentNode.removeChild(pic2); }
-      };
-      pim.addEventListener('error', picNext2);
       pic2.appendChild(pim); box.appendChild(pic2);
-      picNext2();
+      bzPicLoad(pim, picCode2, null, pic2);
     }
     var head = div('bz-head'), nm = div('bz-nm'), kvs = div('bz-kvs bz-kvs-1line');
     nm.textContent = name.join(' ');
     var restValSpan = null;
     kv.forEach(function (p) { var d = div('bz-kv bz-kv-c'); var vEl = span('v', p[1]); d.appendChild(span('k', p[0])); d.appendChild(vEl); kvs.appendChild(d); if (p[0] === 'Остаток') { restValSpan = vEl; } });
-    if (acode && restValSpan && !REST.hasOwnProperty(acode)) {
-      if (!restWaiters[acode]) { restWaiters[acode] = []; }
-      restWaiters[acode].push(function (v) { restValSpan.textContent = v; });
-      if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
+    if (acode && restValSpan) {
+      var finalizeRest = function () {
+        if (!REST.hasOwnProperty(acode)) { restValSpan.textContent = '…'; return; }
+        if (shipReady) { restValSpan.textContent = liveRest(acode); } else { ensureShip(finalizeRest); }
+      };
+      if (!REST.hasOwnProperty(acode)) {
+        if (!restWaiters[acode]) { restWaiters[acode] = []; }
+        restWaiters[acode].push(finalizeRest);
+        if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
+      } else if (!shipReady) {
+        ensureShip(finalizeRest);
+      }
     }
     head.appendChild(nm); head.appendChild(kvs); box.appendChild(head);
     var kd = hlKind(nm.textContent); if (kd) { head.classList.add(kd); head.__bzk = kd; }
