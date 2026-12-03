@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.87
+// @version      3.88
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.87';
+  var VER = '3.88';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -290,6 +290,11 @@
     '.bz-head{background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:22px;padding:14px 12px;text-align:center}',
     '.bz-nm{font-size:44px;font-weight:700;line-height:1.25;padding:8px 8px 10px;text-align:center;color:' + P.tx + '}',
     '.bz-kvs{display:flex;flex-wrap:wrap;justify-content:center}',
+    // компактный ряд реквизитов карточки (Артикул/Ед.изм/Остаток/Уже собрано) — всегда в одну строку, без переноса
+    '.bz-kvs-1line{flex-wrap:nowrap;gap:2px}',
+    '.bz-kv-c{flex:1 1 0;min-width:0;padding:8px 3px}',
+    '.bz-kv-c .k{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
+    '.bz-kv-c .v{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
     '.bz-head.bz-w{background-image:linear-gradient(rgba(255,140,0,.3),rgba(255,140,0,.3)) !important}',
     '.bz-head.bz-v{background-image:linear-gradient(rgba(64,160,255,.3),rgba(64,160,255,.3)) !important}',
     '.bz-qty{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:22px;padding:22px;font-size:32px;font-weight:700;color:' + P.gold2 + '}',
@@ -2849,12 +2854,47 @@
     var span = function (cls, text) { var d = document.createElement('span'); d.className = cls; d.textContent = text; return d; };
     var ct = td.querySelector('#commentText');
     var box = div('bz-card');
-    var img = td.querySelector('img');
-    if (img) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
-    var head = div('bz-head'), nm = div('bz-nm'), kvs = div('bz-kvs');
+    // картинка товара: обычно лежит не в самой карточке, а в соседней ячейке той же строки
+    // (там же, где и секундарные кнопки «НЕТ В НАЛИЧИИ»/«ПРОПУСТИТЬ») — её и используем как есть,
+    // её место в разметке (.bz-c-img, выше карточки) не трогаем, только меняем src
+    var img = td.querySelector('img') || (td.parentElement && td.parentElement.querySelector('img'));
+    if (img && acode) {
+      if (img.parentElement === td) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
+      var origSrc = img.src;
+      var picCode = String(acode).replace(/\D/g, '');
+      while (picCode.length < 7) { picCode = '0' + picCode; }
+      var picTry = 0;
+      var picNext = function () {
+        picTry++;
+        if (picTry === 1) { img.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.jpg'; }
+        else if (picTry === 2) { img.src = 'https://berezka.cy/images/berezka/' + picCode + '_1.png'; }
+        else { img.src = origSrc; }
+      };
+      img.addEventListener('error', picNext);
+      picNext();
+    } else if (img) {
+      var pic0 = div('bz-pic'); pic0.appendChild(img); box.appendChild(pic0);
+    } else if (acode) {
+      // картинки на странице вообще нет — создаём свою, над названием, по тому же артикулу
+      var pic2 = div('bz-pic');
+      var pim = document.createElement('img'); pim.alt = ''; pim.loading = 'lazy';
+      var picCode2 = String(acode).replace(/\D/g, '');
+      while (picCode2.length < 7) { picCode2 = '0' + picCode2; }
+      var picTry2 = 0;
+      var picNext2 = function () {
+        picTry2++;
+        if (picTry2 === 1) { pim.src = 'https://berezka.cy/images/berezka/' + picCode2 + '_1.jpg'; }
+        else if (picTry2 === 2) { pim.src = 'https://berezka.cy/images/berezka/' + picCode2 + '_1.png'; }
+        else if (pic2.parentNode) { pic2.parentNode.removeChild(pic2); }
+      };
+      pim.addEventListener('error', picNext2);
+      pic2.appendChild(pim); box.appendChild(pic2);
+      picNext2();
+    }
+    var head = div('bz-head'), nm = div('bz-nm'), kvs = div('bz-kvs bz-kvs-1line');
     nm.textContent = name.join(' ');
     var restValSpan = null;
-    kv.forEach(function (p) { var d = div('bz-kv'); var vEl = span('v', p[1]); d.appendChild(span('k', p[0])); d.appendChild(vEl); kvs.appendChild(d); if (p[0] === 'Остаток') { restValSpan = vEl; } });
+    kv.forEach(function (p) { var d = div('bz-kv bz-kv-c'); var vEl = span('v', p[1]); d.appendChild(span('k', p[0])); d.appendChild(vEl); kvs.appendChild(d); if (p[0] === 'Остаток') { restValSpan = vEl; } });
     if (acode && restValSpan && !REST.hasOwnProperty(acode)) {
       if (!restWaiters[acode]) { restWaiters[acode] = []; }
       restWaiters[acode].push(function (v) { restValSpan.textContent = v; });
