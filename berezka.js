@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.78
+// @version      3.79
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.78';
+  var VER = '3.79';
   // skin: 'new' — обновлённый дизайн (по умолчанию), 'old' — вид версии 3.76 (переключатель в меню «Оформление»).
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
@@ -789,15 +789,25 @@
   // 4) Текстовый статус заменён на стрелку: зелёная вверх — самая новая дата в списке, оранжевая вниз — более старая.
   var OS = 'html[data-bz^=dash][data-bz-skin=new][data-bz-pg=order_select] ';
   var FRZC = '93,38,212';
+  var FONT_A = '"Audiowide",' + FF, FONT_B = '"Bruno Ace",' + FF;
   css.textContent += [
     OS + '.bz-types a.t-frz{--c:' + FRZC + ' !important;--f:' + FRZC + ' !important}',
-    OS + '.bz-types{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:14px !important}',
-    OS + '.bz-types a{flex:none !important;min-height:104px !important;padding:0 24px 0 82px !important;border:0 !important;border-radius:26px !important;background-color:#3a3a3a !important;background-image:linear-gradient(180deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.16)),linear-gradient(90deg,rgb(var(--c)) var(--p,0%),transparent var(--p,0%)) !important;box-shadow:none !important}',
+    // сетка разделов и сами плашки — пропорции (высота/радиус/отступы) сняты напрямую с макета Figma
+    OS + '.bz-types{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:18px !important}',
+    OS + '.bz-types a{flex:none !important;min-height:97px !important;padding:0 20px 0 20px !important;justify-content:flex-start !important;border:0 !important;border-radius:21px !important;background-color:#3a3a3a !important;background-image:linear-gradient(180deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.16)),linear-gradient(90deg,rgb(var(--c)) var(--p,0%),transparent var(--p,0%)) !important;box-shadow:none !important;font-size:30px !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;text-transform:none !important}',
     OS + '.bz-types a:active{background-color:#3a3a3a !important}',
-    OS + '.bz-types a > .bz-cmp,' + OS + '.bz-types a > .bz-prog{position:absolute !important;top:16px !important;right:22px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:19px !important;font-weight:700 !important;letter-spacing:.02em !important;color:#fff !important;text-transform:none !important}',
+    // в шаблоне у плашек раздела нет отдельной иконки — только текст
+    OS + '.bz-types a::before{content:none !important}',
+    OS + '.bz-types a > .bz-cmp,' + OS + '.bz-types a > .bz-prog{position:absolute !important;top:16px !important;right:22px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:18px !important;font-weight:700 !important;font-family:' + FONT_B + ' !important;letter-spacing:.02em !important;color:#fff !important;text-transform:none !important}',
     OS + '.bz-types a > .bz-cmp{color:rgb(' + SUC + ') !important}',
     OS + '.bz-badge{display:none !important}',
-    OS + '.bz-arr{display:inline-flex !important;color:rgb(var(--ac)) !important}'
+    OS + '.bz-arr{display:inline-flex !important;color:rgb(var(--ac)) !important}',
+    // шрифты по шаблону: Audiowide — название магазина, Bruno Ace — числа и подписи
+    OS + '.bz-dshop{font-family:' + FONT_A + ' !important;font-weight:400 !important;letter-spacing:.01em !important}',
+    OS + '.bz-dmeta,' + OS + '.bz-dmeta b,' + OS + '.bz-dmeta a{font-family:' + FONT_B + ' !important;letter-spacing:.03em !important}',
+    OS + '.bz-listh,' + OS + '.bz-listh b,' + OS + 'input.bz-search{font-family:' + FONT_B + ' !important;letter-spacing:.03em !important}',
+    OS + '.bz-listh b{font-size:84px !important}',
+    OS + '.bz-listh{font-size:28px !important}'
   ].join('');
   function whenRoot(fn) {
     if (document.documentElement) { fn(); return; }
@@ -816,6 +826,12 @@
     if (!st.dark) { return; }   // режим «☾ выключен»: страница сайта остаётся ровно такой, как без скрипта
     var hd = document.head || document.documentElement;
     hd.appendChild(cssv); hd.appendChild(css); css.disabled = !st.dark;
+    // шрифты шаблона Figma для страницы order_select (Audiowide — название магазина, Bruno Ace — всё остальное)
+    if (onShopsPage() && !document.getElementById('bz-fonts')) {
+      var fl = document.createElement('link'); fl.id = 'bz-fonts'; fl.rel = 'stylesheet';
+      fl.href = 'https://fonts.googleapis.com/css2?family=Audiowide&family=Bruno+Ace&display=swap';
+      hd.appendChild(fl);
+    }
     document.documentElement.setAttribute('data-bz', st.theme);
     document.documentElement.setAttribute('data-bz-skin', st.skin);
     try { document.documentElement.setAttribute('data-bz-pg', new URL(location.href).searchParams.get('page') || ''); } catch (e) { }
