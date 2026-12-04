@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.90
+// @version      3.91
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.90';
+  var VER = '3.91';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -950,7 +950,10 @@
   function tx(x) { return x.textContent.trim().replace(/\s+/g, ' '); }
   function isProd(tr) {
     var td = tr.children;
-    return (td.length === 5 || td.length === 6) && /^\d+$/.test(tx(td[0])) && !tr.querySelector('table') && !tr.closest('table.bz-docsrc');
+    // tr.id (код товара) — обязателен: новый формат строк раскладки по местам хранения
+    // («Пм./Ряд/Стелаж/Полка/Срок годности/Остаток») тоже имеет 5-6 ячеек с цифрой в первой,
+    // но у таких строк нет id — без этой проверки они ложно считались товаром (v3.90 баг).
+    return !!tr.id && (td.length === 5 || td.length === 6) && /^\d+$/.test(tx(td[0])) && !tr.querySelector('table') && !tr.closest('table.bz-docsrc');
   }
   var coll = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
   var D = { div: 'block', span: 'inline', button: 'inline-flex' };
@@ -1563,7 +1566,7 @@
       if (c.length === 5 && tx(c[1]) === 'Код' && tx(c[3]) === 'Надо') {
         var th = document.createElement('td'); th.textContent = tl('Ост.'); r.appendChild(th); continue;
       }
-      if ((c.length === 5 || c.length === 6) && /^\d+$/.test(tx(c[0])) && !r.querySelector('table') && !r.closest('table.bz-docsrc')) {
+      if (r.id && (c.length === 5 || c.length === 6) && /^\d+$/.test(tx(c[0])) && !r.querySelector('table') && !r.closest('table.bz-docsrc')) {
         var cell = c[5]; if (!cell) { cell = document.createElement('td'); r.appendChild(cell); }
         var code = tx(c[1]);
         if (REST.hasOwnProperty(code)) { cell.textContent = shipReady ? liveRest(code) : '…'; }
