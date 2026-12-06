@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.94
+// @version      3.96
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.94';
+  var VER = '3.96';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -761,7 +761,10 @@
     'button.bz.bz-pkbtn.bz-on .bz-pke{color:inherit;background:rgba(128,128,140,.22)}',
     '.bz-pkw.bz-m-btn .bz-pkc{display:none}',
     '.bz-pkw.bz-m-btn button.bz.bz-pkbtn{display:flex}',
-    '.bz-qh{flex:0 0 100%;order:9;margin:-2px 0 0 2px;font-size:28px;font-weight:600;color:' + P.mu + '}',
+    // v3.95: подсказка «Уп-вок N + остаток» переехала из подвала блока «Кол-во» (где терялась мелким
+    // серым текстом) прямо над рядом «Уп-вки» — так видна прямая связь между количеством и размером упаковки
+    '.bz-qh{display:flex;align-items:baseline;gap:8px;box-sizing:border-box;width:100%;margin:-2px 0 2px;padding:12px 20px;background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:18px;font-size:27px;font-weight:600;color:' + P.mu + '}',
+    '.bz-qh b{font-size:32px;font-weight:700;color:' + P.gold2 + '}',
     '.bz-pkrow > button,.bz-pkrow > input[type=button]{display:block;width:100% !important;min-width:0;height:100px !important;margin:0 !important;padding:0 8px !important;font-size:30px !important;white-space:nowrap}',
     '.bz-avail-e{display:none !important}',
     // между подсказкой «Подтвердите количество…» и блоком «Скан» расстояние вдвое меньше
@@ -866,7 +869,7 @@
     // убрана оранжевая полоса слева у карточки магазина — вместо неё узкая полоса сплошным цветом текста
     // темы (белая в тёмной теме, тёмная — в светлой, т.к. P.tx инвертируется вместе с темой)
     OS + '.bz-doc::before{display:none !important}',
-    OS + '.bz-doc{border-left:12px solid ' + P.tx + ' !important}',
+    OS + '.bz-doc{border-left:8px solid ' + P.tx + ' !important}',
     // счётчик «Собрать магазинов:» — без оранжевой заливки, как обычная карточка
     OS + '.bz-listh.bz-act{background:' + P.s1 + ' !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:' + P.mu + ' !important}',
     OS + '.bz-listh.bz-act b{color:' + P.tx + ' !important}',
@@ -1773,8 +1776,11 @@
     var d = (jget(DONEK) || {}), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
     if (!m1) { return null; }
     var e = d[m1[1] + '|' + (m2 ? m2[1] : '0')];
-    if (!e || !e.tot) { return null; }
-    return { tot: e.tot, got: Math.max(0, Math.min(e.tot, +e.got || 0)) };
+    // данных ещё нет вообще (раздел не опрошен live-поллингом) — бейдж не показываем;
+    // но если раздел уже опрошен и в нём 0 позиций — это не «нет данных», а «0 | 0», и это нужно показать
+    if (!e) { return null; }
+    var tot = +e.tot || 0;
+    return { tot: tot, got: Math.max(0, Math.min(tot, +e.got || 0)) };
   }
   // Счётчик вида сборки («надо | собрано», просто цифры) и заливка кнопки — используется и при первой отрисовке, и при живом обновлении.
   // Цвет (bz-cmp/bz-prog) по-прежнему различает «готово» (зелёный) и «в процессе» (обычный), текст теперь всегда цифры.
@@ -1784,9 +1790,11 @@
     var old = a.querySelector('.bz-cmp,.bz-prog'); if (old) { old.remove(); }
     var cls = ['t-dry', 't-cool', 't-frz', 't-none'].filter(function (c) { return a.classList.contains(c); })[0];
     var key = KEYOF[cls] || '';
-    var tpv = typeProg(href);
-    if (tpv > 0) { a.style.setProperty('--f', FILLC[key] || '255,140,0'); a.style.setProperty('--p', Math.round(tpv * 100) + '%'); } else { a.style.setProperty('--p', '0%'); }
     var cnt = typeCounts(href);
+    // раздел без единой позиции (tot===0) — прогресс всегда «полный» (заливка на 100%), но это НЕ «готово»:
+    // typeDone() для него остаётся false, бейдж — обычный «0 | 0» без зелёной галочки «выполнено»
+    var tpv = (cnt && cnt.tot === 0) ? 1 : typeProg(href);
+    if (tpv > 0) { a.style.setProperty('--f', FILLC[key] || '255,140,0'); a.style.setProperty('--p', Math.round(tpv * 100) + '%'); } else { a.style.setProperty('--p', '0%'); }
     if (cnt) {
       var pr = document.createElement('span'); pr.className = typeDone(href) ? 'bz-cmp' : 'bz-prog'; pr.textContent = cnt.tot + ' | ' + cnt.got; a.appendChild(pr);
     }
@@ -3074,7 +3082,8 @@
       gv.textContent = p ? fmt(p) : '';
       if (p && qBase > 0) {
         var n = Math.floor(qBase / p + 1e-9), rem = Math.round((qBase - n * p) * 1000) / 1000;
-        hint.textContent = 'Уп-вок ' + n + ' + ' + fmt(rem); hint.style.display = '';
+        hint.innerHTML = 'Уп-вок: <b>' + n + '</b>' + (rem ? ' + <b>' + fmt(rem) + '</b> шт.' : ' шт. ровно');
+        hint.style.display = '';
       } else { hint.textContent = ''; hint.style.display = 'none'; }
       if (sel) { if (p) { setQ(fmt(p)); } else { setSel(false); setQ(qOrig); } }
     };
@@ -3102,7 +3111,6 @@
     }
     setMode(!!pval());
     calc();
-    if (qBox) { qBox.appendChild(hint); }
     if (editB) { prow.appendChild(editB); }
     box.appendChild(prow);
     if (avail || ct) {
@@ -3111,6 +3119,9 @@
       if (!ct || !ct.textContent.trim()) { av.classList.add('bz-avail-e'); }
       box.insertBefore(av, prow);
     }
+    // v3.95: «Уп-вок N + остаток» ставим сразу над рядом «Уп-вки» (а не в подвале «Кол-во») —
+    // так видно, что подсказка относится именно к размеру упаковки ниже
+    box.insertBefore(hint, prow);
     // кнопки «Нет в наличии» и «Пропустить» собираем в один ряд под карточкой
     var acts = div('bz-acts'), pars = [];
     var hideHr = function (el) { ['previousSibling', 'nextSibling'].forEach(function (d) { var q2 = el[d]; while (q2 && ((q2.nodeType === 3 && !q2.nodeValue.trim()) || (q2.nodeType === 1 && /^(HR|BR)$/.test(q2.tagName)))) { if (q2.nodeType === 1) { q2.style.display = 'none'; } q2 = q2[d]; } }); };
