@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.93
+// @version      3.94
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.93';
+  var VER = '3.94';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -2989,10 +2989,11 @@
     var img = td.querySelector('img') || (td.parentElement && td.parentElement.querySelector('img'));
     if (img && acode) {
       if (img.parentElement === td) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
-      // код картинки на berezka.cy — артикул, дополненный нулями слева до 5 знаков (не 7: было на 2 нуля больше,
-      // из-за этого часть картинок не подтягивалась — артикулы не совпадали)
-      var picCode = String(acode).replace(/\D/g, '');
-      while (picCode.length < 5) { picCode = '0' + picCode; }
+      // код картинки на berezka.cy = артикул WMS с буквально добавленными спереди «00»
+      // (подтверждено реальным примером: Артикул 67101 → SKU на berezka.cy 0067101).
+      // v3.93 ошибочно заменил это на «дополнять нулями слева до 5 знаков», что при
+      // уже-5-значном артикуле вообще ничего не добавляло — отсюда часть картинок пропала.
+      var picCode = '00' + String(acode).replace(/\D/g, '');
       bzPicLoad(img, picCode, img.src, null);
     } else if (img) {
       var pic0 = div('bz-pic'); pic0.appendChild(img); box.appendChild(pic0);
@@ -3000,8 +3001,7 @@
       // картинки на странице вообще нет — создаём свою, над названием, по тому же артикулу
       var pic2 = div('bz-pic');
       var pim = document.createElement('img'); pim.alt = ''; pim.loading = 'lazy';
-      var picCode2 = String(acode).replace(/\D/g, '');
-      while (picCode2.length < 5) { picCode2 = '0' + picCode2; }
+      var picCode2 = '00' + String(acode).replace(/\D/g, '');
       pic2.appendChild(pim); box.appendChild(pic2);
       bzPicLoad(pim, picCode2, null, pic2);
     }
