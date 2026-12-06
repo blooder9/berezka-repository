@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.91
+// @version      3.93
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.91';
+  var VER = '3.93';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -224,7 +224,20 @@
     'tr.bz-h td,tr.bz-h th{padding:12px 14px !important;font-size:24px !important;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:' + P.mu + ' !important;background:transparent !important;border-bottom:1px solid ' + P.line + ' !important}',
     'tr.bz-d > td{padding:0 !important;background:transparent !important}',
     'tr.bz-d table{border:0 !important;width:100% !important;margin:-2px 0 6px;border-spacing:4px 0 !important}',
-    'tr.bz-d table td{font-size:25px !important;font-weight:500;line-height:1.3;padding:10px 12px !important;border-radius:10px;background:' + P.s1 + ' !important;color:' + P.t2 + ' !important;border:1px solid ' + P.line + ' !important}',
+    'tr.bz-d table:not(.bz-loc) td{font-size:25px !important;font-weight:500;line-height:1.3;padding:10px 12px !important;border-radius:10px;background:' + P.s1 + ' !important;color:' + P.t2 + ' !important;border:1px solid ' + P.line + ' !important}',
+    // v3.92: новый формат раскладки по местам хранения («Пм./Ряд/Стелаж/Полка/Срок годности/Остаток») —
+    // заголовок+строки данных одной общей карточкой на всю ширину (как table.bz-data), а не отдельными
+    // «чипами» на ячейку (тот стиль остаётся для старого формата «Пм.: 3» в одной ячейке).
+    // display:grid вместо обычной table-раскладки: у <table> с 6 колонками и неразрывными значениями
+    // (даты, «Срок годности») браузер не может сжать колонки уже их «минимального содержимого» — из-за
+    // этого раздувается вся внешняя таблица товара за пределы экрана (невидимо — у страницы overflow-x:hidden).
+    // minmax(0,1fr) у grid-колонок снимает это ограничение и позволяет им сжиматься по-настоящему.
+    'tr.bz-d table.bz-loc{display:grid !important;grid-template-columns:repeat(6,minmax(0,1fr)) !important;width:100% !important;border-spacing:0 !important;border:1px solid ' + P.line + ' !important;border-radius:22px;background:' + P.s1 + ' !important;overflow:hidden}',
+    'tr.bz-d table.bz-loc tbody{display:contents !important}',
+    'tr.bz-d table.bz-loc tr{display:contents !important}',
+    'tr.bz-d table.bz-loc td{display:block !important;min-width:0;overflow-wrap:break-word;text-align:center;border:0 !important;border-radius:0 !important;background:transparent !important;padding:10px 4px !important;font-size:26px;font-weight:700;color:' + P.t2 + ' !important}',
+    'tr.bz-d table.bz-loc tr:first-child td{font-size:15px !important;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:' + P.mu + ' !important;padding:14px 4px 2px !important}',
+    'tr.bz-d table.bz-loc tr + tr td{border-top:1px solid ' + P.line + ' !important}',
     'tr.bz-e{display:none !important}',
     '.bz-arrow{white-space:nowrap}',
     'tr.bz-h td{white-space:nowrap}',
@@ -850,8 +863,10 @@
     // дата + стрелка теперь в правом верхнем углу карточки (рядом с названием магазина), а не под номером; подняты на 20px
     OS + '.bz-dtop{align-items:center !important}',
     OS + '.bz-ddate{flex:none !important;position:relative !important;top:-20px !important;color:' + P.mu + ' !important;font-family:' + FONT_B + ' !important;letter-spacing:.03em !important;font-size:24px !important}',
-    // убрана оранжевая полоса слева у карточки магазина
+    // убрана оранжевая полоса слева у карточки магазина — вместо неё узкая полоса сплошным цветом текста
+    // темы (белая в тёмной теме, тёмная — в светлой, т.к. P.tx инвертируется вместе с темой)
     OS + '.bz-doc::before{display:none !important}',
+    OS + '.bz-doc{border-left:12px solid ' + P.tx + ' !important}',
     // счётчик «Собрать магазинов:» — без оранжевой заливки, как обычная карточка
     OS + '.bz-listh.bz-act{background:' + P.s1 + ' !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:' + P.mu + ' !important}',
     OS + '.bz-listh.bz-act b{color:' + P.tx + ' !important}',
@@ -1818,7 +1833,13 @@
       u.kd = hlKind(u.name); if (u.kd === 'bz-w') { wcnt++; } else if (u.kd === 'bz-v' || u.kd === 'bz-p') { vcnt++; }
       if (hcs[ui]) { u.row.classList.add(hcs[ui]); }
       u.row.classList.add('bz-r'); u.row.__bzu = u;
-      if (u.det) { u.det.classList.add('bz-d'); u.det.classList.toggle('bz-e', !tx(u.det)); }
+      if (u.det) {
+        u.det.classList.add('bz-d'); u.det.classList.toggle('bz-e', !tx(u.det));
+        // новый формат раскладки по местам хранения: отдельная строка-заголовок «Пм./Ряд/...»,
+        // а не «Пм.: 3» в одной ячейке — такую таблицу оформляем единой карточкой (см. CSS .bz-loc)
+        var locT = u.det.querySelector('table');
+        if (locT && locT.rows.length >= 2 && locT.rows[0].cells.length >= 5 && tx(locT.rows[0].cells[0]) === 'Пм.') { locT.classList.add('bz-loc'); }
+      }
       var v = parseFloat(u.need.replace(',', '.')); if (v === v) { sum += v; }
     });
     var tbl = parent.closest('table');
@@ -2968,8 +2989,10 @@
     var img = td.querySelector('img') || (td.parentElement && td.parentElement.querySelector('img'));
     if (img && acode) {
       if (img.parentElement === td) { var pic = div('bz-pic'); pic.appendChild(img); box.appendChild(pic); }
+      // код картинки на berezka.cy — артикул, дополненный нулями слева до 5 знаков (не 7: было на 2 нуля больше,
+      // из-за этого часть картинок не подтягивалась — артикулы не совпадали)
       var picCode = String(acode).replace(/\D/g, '');
-      while (picCode.length < 7) { picCode = '0' + picCode; }
+      while (picCode.length < 5) { picCode = '0' + picCode; }
       bzPicLoad(img, picCode, img.src, null);
     } else if (img) {
       var pic0 = div('bz-pic'); pic0.appendChild(img); box.appendChild(pic0);
@@ -2978,7 +3001,7 @@
       var pic2 = div('bz-pic');
       var pim = document.createElement('img'); pim.alt = ''; pim.loading = 'lazy';
       var picCode2 = String(acode).replace(/\D/g, '');
-      while (picCode2.length < 7) { picCode2 = '0' + picCode2; }
+      while (picCode2.length < 5) { picCode2 = '0' + picCode2; }
       pic2.appendChild(pim); box.appendChild(pic2);
       bzPicLoad(pim, picCode2, null, pic2);
     }
