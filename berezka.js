@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.101
+// @version      3.102
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.101';
+  var VER = '3.102';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1510,6 +1510,9 @@
   var GS_DOPY = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/export?format=csv&gid=1520816500';
   var GS_BARC = 'https://docs.google.com/spreadsheets/d/1U0h2y81bp7Zoj2AjkFHIyhwYN950YpVKOb0DmAiOuMI/export?format=csv';
   var GSK_DOPY = 'bz-gs-dopy-v1', GSK_BARC = 'bz-gs-barc-v1', DOPYK = 'bz-dopy-done-v1';
+  // Вторая выгрузка того же листа (gviz) не содержит скрытых в таблице строк — по ней понимаем, какие строки видимы
+  // (обычная выгрузка CSV отдаёт и скрытые строки, а числа из gviz брать нельзя: текст вроде «30 pcs» там пропадает).
+  var GS_DOPY_VIS = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/gviz/tq?tqx=out:csv&headers=1&gid=1520816500', GSK_DOPYV = 'bz-gs-dopyv-v1';
   // Колонки магазинов в таблице -> название магазина в WMS. KING пока не привязан (нужно подтверждение, какой это магазин).
   var DOPY_SHOPS = { MAKARIO: /makario/i, GERMASOGIA: /germasog/i, MARINA: /marina/i, OMONIA: /omonia/i, PANTELI: /panteli/i,
     AKADEMY: /acad|akad/i, '4SEASONS': /4\s*seasons/i, CHRISTAKI: /christaki/i, VIRONOS: /viron/i, MEDUZIS: /meduz/i,
@@ -1584,7 +1587,16 @@
     });
   }
   // --- «Допы»: строки таблицы для магазина текущей накладной ---
-  function dopyRows(t, shop) {
+  function dopyKey(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function dopyVisible(t) {
+    var rows = csvParse(t); if (!rows.length) { return null; }
+    var h = rows[0].map(function (x) { return String(x).toUpperCase().replace(/\s+/g, ''); }), iN = h.indexOf('НАИМЕНОВАНИЕ');
+    if (iN < 0) { return null; }
+    var set = {};
+    for (var j = 1; j < rows.length; j++) { var k = dopyKey(rows[j][iN]); if (k) { set[k] = 1; } }
+    return set;
+  }
+  function dopyRows(t, shop, vis) {
     var rows = csvParse(t); if (!rows.length) { return null; }
     var h = rows[0].map(function (x) { return String(x).toUpperCase().replace(/\s+/g, ''); });
     var iN = h.indexOf('НАИМЕНОВАНИЕ'), iA = h.indexOf('АРТ'), iO = h.indexOf('OUTOFSTOCK'), iS = -1;
@@ -1592,7 +1604,9 @@
     if (iN < 0 || iA < 0 || iS < 0) { return null; }
     var out = [];
     for (var j = 1; j < rows.length; j++) {
-      var r = rows[j], qm = /\d+(?:[.,]\d+)?/.exec(String(r[iS] || ''));
+      var r = rows[j];
+      if (vis && !vis[dopyKey(r[iN])]) { continue; }   // строка скрыта в таблице
+      var qm = /\d+(?:[.,]\d+)?/.exec(String(r[iS] || ''));
       var q = qm ? parseFloat(qm[0].replace(',', '.')) : 0;
       if (!(q > 0)) { continue; }
       var nums = String(r[iA] || '').match(/\d{2,}/g) || [];
@@ -1622,12 +1636,16 @@
     }
     dopyName = dopyName || dopyShop();
     if (!dopyName) { return; }
-    var doc = qp('doc_id');
-    gsLoad(GS_DOPY, GSK_DOPY, 0, function (t, fresh) {
-      if (!dopyOn() || qp('doc_id') !== doc) { return; }
-      if (t === null) { if (!document.querySelector('.bz-dopy')) { dopyRender(null, doc, true); } return; }
-      dopyRender(dopyRows(t, dopyName), doc, false);
-    });
+    var doc = qp('doc_id'), csvT, visT, nC = 0, nV = 0;
+    var go = function () {
+      if (!nC || !nV || !dopyOn() || qp('doc_id') !== doc) { return; }
+      if (csvT === null) { if (!document.querySelector('.bz-dopy')) { dopyRender(null, doc, true); } return; }
+      // пока список видимых строк не получен ни разу — ничего не показываем, чтобы не вылезли скрытые строки
+      if (!visT) { if (!document.querySelector('.bz-dopy')) { dopyRender(null, doc, true); } return; }
+      dopyRender(dopyRows(csvT, dopyName, dopyVisible(visT)), doc, false);
+    };
+    gsLoad(GS_DOPY, GSK_DOPY, 0, function (t) { nC++; if (t !== null || csvT === undefined) { csvT = t; } go(); });
+    gsLoad(GS_DOPY_VIS, GSK_DOPYV, 0, function (t) { nV++; if (t !== null || visT === undefined) { visT = t; } go(); });
   }
   function dopyRender(items, doc, offline) {
     var old = document.querySelector('table.bz-dopy'); if (old) { old.remove(); }
