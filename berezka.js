@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.109
+// @version      3.110
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.109';
+  var VER = '3.110';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -907,6 +907,15 @@
     OS + '.bz-listh{font-size:28px !important}',
     // кнопка «ТЕРМИНАЛ» внизу списка — вместо оранжевой заливки обычный светлый/нейтральный вид, как у «НАЗАД»/«В НАЧАЛО»
     OS + '.bz-nav.bz-term{background:' + P.s2 + ' !important;color:' + P.tx + ' !important;text-shadow:none !important;box-shadow:0 12px 20px -14px rgba(0,0,0,.6) !important}'
+  ].join('');
+  // v3.110: старая тема на странице выбора заказа — счётчик «надо | собрано» в разделах как в новой теме (просто цифры
+  // в правом верхнем углу кнопки, без фона и обводки) и плитки «Собрать магазинов» / «Всего магазинов в сборке»: цифры на 15 % крупнее, высота по содержимому
+  var OO = 'html[data-bz^=dash][data-bz-skin=old][data-bz-pg=order_select] ';
+  css.textContent += [
+    OO + '.bz-types a > .bz-cmp,' + OO + '.bz-types a > .bz-prog{position:absolute !important;top:9px !important;right:18px !important;left:auto !important;display:block !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;font-size:18px !important;font-weight:700 !important;letter-spacing:.02em !important;color:' + P.tx + ' !important;text-transform:none !important;text-shadow:none !important}',
+    OO + '.bz-types a > .bz-cmp::before,' + OO + '.bz-types a > .bz-prog::before{content:none !important}',
+    OO + '.bz-listh:not(.bz-listh1){height:172px !important}',
+    OO + '.bz-listh:not(.bz-listh1) b{font-size:78px !important;margin-top:4px !important}'
   ].join('');
   // ---------- Страница сборки/скана товара (order) — кнопки «Скан» и «Добавить» вместо оранжевой заливки светлые ----------
   var OP = 'html[data-bz^=dash][data-bz-pg=order] ';
@@ -2232,7 +2241,7 @@
     });
   }
   // ---------- Страница выбора заказа: тихое фоновое обновление «собрано / надо» по разделам каждые 10 с ----------
-  var LIVE_MS = 3000, liveTm = 0, liveBusy = false;
+  var LIVE_MS = 1500, LIVE_PAR = 4, liveTm = 0, liveBusy = false;
   function onShopsPage() { return qp('page') === 'order_select'; }
   function liveGate() {
     if (document.hidden) { return false; }
@@ -2248,7 +2257,7 @@
   }
   // Разбор строк чужой (не текущей) страницы раздела без навигации — тот же формат, что и apply()/calcProg().
   function liveFetchOne(href, cb) {
-    fetch(href, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+    fetch(href, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
       var m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
       if (!m1) { cb(); return; }
       var doc;
@@ -2268,13 +2277,17 @@
     var hrefs = [];
     [].forEach.call(wrap.querySelectorAll('.bz-types a[href]'), function (a) { var h = a.getAttribute('href'); if (!typeDone(h)) { hrefs.push(h); } });
     if (!hrefs.length) { liveSchedule(); return; }
+    // v3.110: разделы опрашиваются параллельно (по LIVE_PAR запросов), каждая кнопка перерисовывается сразу по ответу
     liveBusy = true;
-    var i = 0;
-    var step = function () {
-      if (i >= hrefs.length || !onShopsPage()) { liveBusy = false; repaintAllTypes(); liveSchedule(); return; }
-      liveFetchOne(hrefs[i++], function () { tmo(step, 180); });
+    var i = 0, run = 0, rp = 0;
+    var paintSoon = function () { if (rp) { return; } rp = window.requestAnimationFrame(function () { rp = 0; if (!dead()) { repaintAllTypes(); } }); };
+    var next = function () {
+      if (dead() || !onShopsPage()) { liveBusy = false; return; }
+      if (i >= hrefs.length) { if (!run) { liveBusy = false; repaintAllTypes(); liveSchedule(); } return; }
+      run++;
+      liveFetchOne(hrefs[i++], function () { run--; paintSoon(); next(); });
     };
-    step();
+    for (var k = 0; k < LIVE_PAR; k++) { next(); }
   }
   // Запускается один раз при построении страницы выбора заказа; таймер гасится на каждой новой сборке страницы (soft-nav сбрасывает build()).
   function liveStart() {
