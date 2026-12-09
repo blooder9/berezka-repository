@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.106
+// @version      3.107
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.106';
+  var VER = '3.107';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -49,18 +49,18 @@
   function save() { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} }
   // Цвета отметок (все с прозрачностью 20 %).
   var PAL = {
-    n: { n: 'коричневый', s: 'Квас', c: '76,59,49' },
-    s: { n: 'синий', s: 'Вода', c: '40,53,105' },
-    p: { n: 'фиолетовый', s: 'Вино', c: '77,57,110' },
-    g: { n: 'зелёный', s: 'Пиво', c: '73,96,52' },
-    b: { n: 'голубой', s: 'Напитки', c: '46,76,112' },
-    t: { n: 'бирюзовый', s: 'Консервы', c: '36,92,91' },
-    e: { n: 'бежевый', s: 'Сыпучка', c: '97,93,84' },
-    y: { n: 'жёлтый', s: 'Снеки', c: '103,92,46' },
-    o: { n: 'оранжевый', s: 'Сушняк', c: '104,70,33' },
-    k: { n: 'тёмно-розовый', s: 'Конфеты', c: '86,42,67' },
-    h: { n: 'светлый', s: 'Без типа', c: '104,105,110' },
-    u: { n: 'свой', s: 'Свой цвет', c: '75,97,50' },   // цвет выбирается в окне «Разделы и цвета», у каждого вида сборки свой
+    n: { n: 'коричневый', s: 'Квас', c: '165,105,55' },
+    s: { n: 'синий', s: 'Вода', c: '40,84,235' },
+    p: { n: 'фиолетовый', s: 'Вино', c: '168,98,255' },
+    g: { n: 'зелёный', s: 'Пиво', c: '150,225,60' },
+    b: { n: 'голубой', s: 'Напитки', c: '64,160,255' },
+    t: { n: 'бирюзовый', s: 'Консервы', c: '32,214,196' },
+    e: { n: 'бежевый', s: 'Сыпучка', c: '232,212,170' },
+    y: { n: 'жёлтый', s: 'Снеки', c: '250,214,40' },
+    o: { n: 'оранжевый', s: 'Сушняк', c: '255,140,0' },
+    k: { n: 'тёмно-розовый', s: 'Конфеты', c: '196,48,112' },
+    h: { n: 'светлый', s: 'Без типа', c: '255,255,255' },
+    u: { n: 'свой', s: 'Свой цвет', c: '163,230,53' },   // цвет выбирается в окне «Разделы и цвета», у каждого вида сборки свой
     r: { n: 'красный', s: '', c: '255,64,64' }   // только недобор в заказе и старые отметки; в палитре его нет
   };
   // порядок разделов в сортировке (и в палитре); красный (недобор) — без раздела, в конце
@@ -109,7 +109,7 @@
   function hex2rgb(h) { var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)].join(',') : ''; }
   function rgb2hex(c) { return '#' + String(c).split(',').map(function (v) { var x = Math.max(0, Math.min(255, parseInt(v, 10) || 0)).toString(16); return x.length < 2 ? '0' + x : x; }).join(''); }
   function applyCustom() {
-    var t = curType(), c = hex2rgb(MK.cu && MK.cu[t]) || '75,97,50';
+    var t = curType(), c = hex2rgb(MK.cu && MK.cu[t]) || '163,230,53';
     PAL.u.c = c;
     try { document.documentElement.style.setProperty('--bz-u', c); } catch (e) {}
   }
@@ -617,17 +617,13 @@
     '.bz-scd.neg{color:' + P.err + '}',
     '#bz-bar *::-webkit-scrollbar{display:none}'
   ].concat(PORD.map(function (k) {
-    // v3.105: цвета разделов — сплошные, без прозрачности (кроме красного «недобора», он остаётся как был)
-    var a = k === 'r' ? AL : '1';
-    var c = k === 'u' ? 'var(--bz-u,75,97,50)' : PAL[k].c, g = 'linear-gradient(rgba(' + c + ',' + a + '),rgba(' + c + ',' + a + '))';
+    // v3.107: цвета разделов возвращены как в 3.104 (с прозрачностью)
+    var a = AL;
+    var c = k === 'u' ? 'var(--bz-u,163,230,53)' : PAL[k].c, g = 'linear-gradient(rgba(' + c + ',' + a + '),rgba(' + c + ',' + a + '))';
     return 'tr.bz-m-' + k + ' > td{background-image:' + g + ' !important}' +
       'table.bz-item td.bz-c-name.bz-m-' + k + '{background:rgba(' + c + ',' + a + ') !important;border-radius:22px;padding:18px 24px !important}' +
       'table.bz-item td.bz-c-meta.bz-m-' + k + '{background-image:' + g + ' !important}' +
       '.bz-head.bz-m-' + k + '{background-image:' + g + ' !important}';
-  })).concat(PUI.map(function (k) {
-    // v3.106: в светлой теме цвета разделов в списке — с небольшой прозрачностью (сквозь них чуть проступает светлый фон)
-    var c = k === 'u' ? 'var(--bz-u,75,97,50)' : PAL[k].c, g = 'linear-gradient(rgba(' + c + ',.85),rgba(' + c + ',.85))';
-    return 'html[data-bz=dashlight] tr.bz-r.bz-m-' + k + ' > td{background-color:transparent !important;background-image:' + g + ' !important}';
   })).concat(Object.keys(MENUICO).map(function (k) {
     return 'input:not(.bz).bz-menu.bz-i-' + k + '[type=button],input:not(.bz).bz-menu.bz-i-' + k + '[type=submit],button:not(.bz).bz-menu.bz-i-' + k + '{padding-left:132px !important;background-image:' + svgUri(MENUICO[k], PALS[st.theme].gold) + ',' + svgUri('<path d="M9 4l8 8-8 8"/>', PALS[st.theme].gold, 3) + ' !important;background-position:left 40px center,right 36px center !important;background-size:48px,24px !important;background-repeat:no-repeat !important}';
   })).join('');
@@ -1355,7 +1351,7 @@
         var row = mk('div', 'display:flex;align-items:center;gap:.6em;'), lead;
         if (k === 'u') {
           lead = document.createElement('input'); lead.type = 'color'; lead.className = 'bz';
-          lead.value = d.cu || rgb2hex('75,97,50');
+          lead.value = d.cu || rgb2hex('163,230,53');
           lead.style.cssText = 'flex:none;width:2.6em;height:2.6em;padding:0;border:1px solid ' + P.line + ';border-radius:.6em;background:' + P.s2 + ';';
           lead.title = 'Выбрать цвет';
           lead.addEventListener('input', function () { d.cu = lead.value; });
@@ -1389,7 +1385,7 @@
         var t = T[0], o = {};
         PUI.forEach(function (k) { var v = D[t].n[k]; if (v && !(t === 'dry' && v === PAL[k].s)) { o[k] = v; } });
         MK.n[t] = o;
-        if (D[t].cu && D[t].cu !== rgb2hex('75,97,50')) { MK.cu[t] = D[t].cu; } else { delete MK.cu[t]; }
+        if (D[t].cu && D[t].cu !== rgb2hex('163,230,53')) { MK.cu[t] = D[t].cu; } else { delete MK.cu[t]; }
       });
       saveMarks(); applyCustom(); closeModal(); tintRows(); tintItems(); paintSw(); flash('Сохранено');
     });
