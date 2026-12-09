@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.105
+// @version      3.106
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.105';
+  var VER = '3.106';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -624,6 +624,10 @@
       'table.bz-item td.bz-c-name.bz-m-' + k + '{background:rgba(' + c + ',' + a + ') !important;border-radius:22px;padding:18px 24px !important}' +
       'table.bz-item td.bz-c-meta.bz-m-' + k + '{background-image:' + g + ' !important}' +
       '.bz-head.bz-m-' + k + '{background-image:' + g + ' !important}';
+  })).concat(PUI.map(function (k) {
+    // v3.106: в светлой теме цвета разделов в списке — с небольшой прозрачностью (сквозь них чуть проступает светлый фон)
+    var c = k === 'u' ? 'var(--bz-u,75,97,50)' : PAL[k].c, g = 'linear-gradient(rgba(' + c + ',.85),rgba(' + c + ',.85))';
+    return 'html[data-bz=dashlight] tr.bz-r.bz-m-' + k + ' > td{background-color:transparent !important;background-image:' + g + ' !important}';
   })).concat(Object.keys(MENUICO).map(function (k) {
     return 'input:not(.bz).bz-menu.bz-i-' + k + '[type=button],input:not(.bz).bz-menu.bz-i-' + k + '[type=submit],button:not(.bz).bz-menu.bz-i-' + k + '{padding-left:132px !important;background-image:' + svgUri(MENUICO[k], PALS[st.theme].gold) + ',' + svgUri('<path d="M9 4l8 8-8 8"/>', PALS[st.theme].gold, 3) + ' !important;background-position:left 40px center,right 36px center !important;background-size:48px,24px !important;background-repeat:no-repeat !important}';
   })).join('');
@@ -2081,6 +2085,10 @@
       u.row.classList.add('bz-r'); u.row.__bzu = u;
       if (u.det) {
         u.det.classList.add('bz-d'); u.det.classList.toggle('bz-e', !tx(u.det));
+        // v3.106: у строки товара 6 колонок (добавлена «Ост.»), а строка мест хранения на сайте занимает только 5 —
+        // растягиваем её на все колонки, иначе карточка мест не доходит до правого края
+        var dtd = u.det.firstElementChild, ncol = u.row.children.length;
+        if (dtd && dtd.tagName === 'TD' && ncol && dtd.colSpan !== ncol) { dtd.colSpan = ncol; }
         // новый формат раскладки по местам хранения: отдельная строка-заголовок «Пм./Ряд/...»,
         // а не «Пм.: 3» в одной ячейке — такую таблицу оформляем единой карточкой (см. CSS .bz-loc)
         var locT = u.det.querySelector('table');
