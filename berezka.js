@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.102
+// @version      3.103
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.102';
+  var VER = '3.103';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -760,7 +760,9 @@
     '.bz-pkc input.bz-pkin:focus{box-shadow:0 0 0 3px ' + P.ln4 + '}',
     'button.bz.bz-pkbtn{-webkit-appearance:none;appearance:none;display:none;align-items:center;gap:14px;box-sizing:border-box;width:100%;min-width:0;height:100px;margin:0;padding:0 8px 0 24px;border:0;border-radius:25px;font-family:inherit;text-align:left;background:' + P.s2 + ';color:' + P.tx + ';box-shadow:0 14px 30px -20px rgba(20,20,30,.35);cursor:pointer}',
     'button.bz.bz-pkbtn .l{flex:none;font-size:28px;font-weight:600;color:' + P.mu + '}',
-    'button.bz.bz-pkbtn .v{flex:1 1 auto;min-width:0;font-size:46px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    'button.bz.bz-pkbtn .bz-pkn{flex:1 1 auto;min-width:0;text-align:right;padding-right:6px;font-size:28px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + P.gold2 + '}',
+    'button.bz.bz-pkbtn.bz-on .bz-pkn{color:inherit}',
+    'button.bz.bz-pkbtn .v{flex:0 1 auto;min-width:0;font-size:46px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     'button.bz.bz-pkbtn.bz-on .l{color:inherit;opacity:.7}',
     '.bz-pke{flex:none;display:flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:22px;color:' + P.mu + ';background:rgba(128,128,140,.16)}',
     '.bz-pke svg{width:34px;height:34px}',
@@ -769,13 +771,6 @@
     '.bz-pkw.bz-m-btn button.bz.bz-pkbtn{display:flex}',
     // v3.95: подсказка «Уп-вок N + остаток» переехала из подвала блока «Кол-во» (где терялась мелким
     // серым текстом) прямо над рядом «Уп-вки» — так видна прямая связь между количеством и размером упаковки
-    '.bz-qh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;box-sizing:border-box;width:100%;margin:0}',
-    '.bz-qhl,.bz-qhr{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;box-sizing:border-box;min-width:0;min-height:76px;padding:12px 20px;align-content:center;background:' + P.s1 + ';border:1px solid ' + P.line + ';border-radius:18px;font-size:27px;font-weight:600;color:' + P.mu + '}',
-    '.bz-qh b{font-size:32px;font-weight:700;color:' + P.gold2 + '}',
-    '.bz-qhr{flex-direction:column;align-items:flex-start;gap:2px;position:relative}',
-    '.bz-qhk{font-size:19px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:' + P.mu + '}',
-    '.bz-qhv{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:' + MONO + ';font-size:31px;font-weight:700;letter-spacing:.02em;color:' + P.tx + '}',
-    '.bz-qhm{position:absolute;right:14px;top:10px;font-size:20px;font-weight:700;color:' + P.mu + '}',
     // «Допы» внизу списка Сушняка: свой цвет раздела rgb(64,65,57)
     'table.bz-dopy{margin-top:14px !important}',
     'html body table.bz-dopy tr.bz-r.bz-dop > td{background:rgb(64,65,57) !important;background-image:none !important;cursor:pointer}',
@@ -1504,12 +1499,11 @@
   function qp(n) { try { return new URL(location.href).searchParams.get(n) || ''; } catch (e) { return ''; } }
   function onItemPage() { return qp('page') === 'order' && !!qp('barcode'); }
   function onListPage() { return qp('page') === 'order' && !qp('barcode') && !!qp('doc_id'); }
-  // ---------- Данные из Google-таблиц: «Допы» (таблица «Заказник всего», лист «ЗАКАЗ СКЛАД») и штрих-коды товаров ----------
+  // ---------- Данные из Google-таблицы «Заказник всего», лист «ЗАКАЗ СКЛАД»: раздел «Допы» ----------
   // Таблицы читаются по ссылке (доступ «все, у кого есть ссылка»). Последняя полученная копия хранится на устройстве:
   // её показываем сразу, а свежую подгружаем в фоне.
   var GS_DOPY = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/export?format=csv&gid=1520816500';
-  var GS_BARC = 'https://docs.google.com/spreadsheets/d/1U0h2y81bp7Zoj2AjkFHIyhwYN950YpVKOb0DmAiOuMI/export?format=csv';
-  var GSK_DOPY = 'bz-gs-dopy-v1', GSK_BARC = 'bz-gs-barc-v1', DOPYK = 'bz-dopy-done-v1';
+  var GSK_DOPY = 'bz-gs-dopy-v1', DOPYK = 'bz-dopy-done-v1';
   // Вторая выгрузка того же листа (gviz) не содержит скрытых в таблице строк — по ней понимаем, какие строки видимы
   // (обычная выгрузка CSV отдаёт и скрытые строки, а числа из gviz брать нельзя: текст вроде «30 pcs» там пропадает).
   var GS_DOPY_VIS = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/gviz/tq?tqx=out:csv&headers=1&gid=1520816500', GSK_DOPYV = 'bz-gs-dopyv-v1';
@@ -1544,47 +1538,6 @@
       try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), csv: t })); } catch (e) {}
       done(t);
     }).catch(function () { done(null); });
-  }
-  function artNorm(v) { var m = /\d+/.exec(String(v || '')); return m ? (m[0].replace(/^0+/, '') || '0') : ''; }
-  // --- штрих-коды: артикул -> [штрих-коды] ---
-  var BARC = null;
-  function barcParse(t) {
-    var rows = csvParse(t), map = {};
-    if (!rows.length) { return map; }
-    var h = rows[0].map(function (x) { return String(x).trim().toLowerCase(); }), ia = -1, ib = -1, i, j;
-    for (i = 0; i < h.length; i++) {
-      if (ib < 0 && /штрих|barcode|bar code|ean|шк/.test(h[i])) { ib = i; }
-      else if (ia < 0 && /артикул|арт|код|sku|article|code/.test(h[i])) { ia = i; }
-    }
-    var start = 1;
-    if (ia < 0 || ib < 0) {
-      // заголовков нет — угадываем по содержимому: штрих-код 8–14 цифр, артикул 2–9 цифр
-      var sa = {}, sb = {}, lim = Math.min(rows.length, 200);
-      for (j = 0; j < lim; j++) {
-        rows[j].forEach(function (v, k) { v = String(v).trim(); if (/^\d{8,14}$/.test(v)) { sb[k] = (sb[k] || 0) + 1; } else if (/^\d{2,9}$/.test(v)) { sa[k] = (sa[k] || 0) + 1; } });
-      }
-      var best = function (o, not) { var b = -1, bv = 0; Object.keys(o).forEach(function (k) { if (+k !== not && o[k] > bv) { bv = o[k]; b = +k; } }); return b; };
-      if (ib < 0) { ib = best(sb, ia); }
-      if (ia < 0) { ia = best(sa, ib); }
-      if (!/[a-zа-я]/i.test(rows[0].join(''))) { start = 0; }
-    }
-    if (ia < 0 || ib < 0) { return map; }
-    for (j = start; j < rows.length; j++) {
-      var a = artNorm(rows[j][ia]); if (!a) { continue; }
-      String(rows[j][ib] || '').split(/[\s,;\/|]+/).forEach(function (b) {
-        if (/^\d{6,14}$/.test(b)) { if (!map[a]) { map[a] = []; } if (map[a].indexOf(b) < 0) { map[a].push(b); } }
-      });
-    }
-    return map;
-  }
-  function barcodesFor(code, cb) {
-    var a = artNorm(code); if (!a) { cb(null); return; }
-    if (BARC) { cb(BARC[a] || []); return; }
-    gsLoad(GS_BARC, GSK_BARC, 6 * 3600e3, function (t) {
-      if (t === null) { if (!BARC) { cb(null); } return; }
-      try { BARC = barcParse(t); } catch (e) { BARC = {}; }
-      cb(BARC[a] || []);
-    });
   }
   // --- «Допы»: строки таблицы для магазина текущей накладной ---
   function dopyKey(v) { return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -3319,9 +3272,10 @@
     // «Уп-вки»: пока значение редактируется — ячейка с полем; после ввода становится кнопкой.
     // Нажали кнопку — в «Кол-во» встаёт количество одной упаковки, затем нажимается обычная «Собрать».
     var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'bz bz-pkbtn';
-    var gl = span('l', 'Уп-вки:'), gv = span('v', ''), ge = span('bz-pke', '');
+    // v3.103: после ввода размера упаковки в этой же кнопке видно, сколько это упаковок (и остаток штуками)
+    var gl = span('l', 'Уп-вки:'), gv = span('v', ''), gn = span('bz-pkn', ''), ge = span('bz-pke', '');
     ge.title = 'Изменить количество в упаковке'; setIco(ge, 'edit', '34px');
-    gb.appendChild(gl); gb.appendChild(gv); gb.appendChild(ge);
+    gb.appendChild(gl); gb.appendChild(gv); gb.appendChild(gn); gb.appendChild(ge);
     pw.appendChild(pcell); pw.appendChild(gb); prow.appendChild(pw);
     var qOrig = qtyIn ? qtyIn.value : '', qBase = qtyIn ? parseFloat(String(qtyIn.value).replace(',', '.')) : NaN, sel = false;
     var fmt = function (n) { return String(Math.round(n * 1000) / 1000); };
@@ -3333,24 +3287,13 @@
     };
     var setSel = function (on) { sel = on; gb.classList.toggle('bz-on', on); gb.setAttribute('aria-pressed', on ? 'true' : 'false'); };
     // подсказка под «Кол-во»: сколько целых упаковок помещается и остаток
-    // блок из двух частей: слева «Уп-вок» (сколько целых упаковок и остаток), справа штрих-код товара из таблицы
-    var hint = div('bz-qh'), hintL = div('bz-qhl'), hintR = div('bz-qhr');
-    hint.appendChild(hintL); hint.appendChild(hintR);
-    hintR.appendChild(span('bz-qhk', 'Штрих-код')); var hintB = span('bz-qhv', '…'); hintR.appendChild(hintB);
-    if (pcode) {
-      barcodesFor(pcode, function (list) {
-        if (list === null) { hintB.textContent = '—'; hintR.title = 'Таблица штрих-кодов недоступна'; return; }
-        hintB.textContent = list.length ? list[0] : '—';
-        if (list.length > 1) { hintR.title = list.join(', '); var more = span('bz-qhm', '+' + (list.length - 1)); hintR.appendChild(more); }
-      });
-    } else { hintB.textContent = '—'; }
     var calc = function () {
       var p = pval();
       gv.textContent = p ? fmt(p) : '';
       if (p && qBase > 0) {
         var n = Math.floor(qBase / p + 1e-9), rem = Math.round((qBase - n * p) * 1000) / 1000;
-        hintL.innerHTML = 'Уп-вок: <b>' + n + '</b>' + (rem ? ' + <b>' + fmt(rem) + '</b> шт.' : ' шт. ровно');
-      } else { hintL.innerHTML = 'Уп-вок: <b>—</b>'; }
+        gn.textContent = n + ' уп.' + (rem ? ' + ' + fmt(rem) + ' шт.' : '');
+      } else { gn.textContent = ''; }
       if (sel) { if (p) { setQ(fmt(p)); } else { setSel(false); setQ(qOrig); } }
     };
     var setMode = function (btn) {
@@ -3385,8 +3328,6 @@
       if (!ct || !ct.textContent.trim()) { av.classList.add('bz-avail-e'); }
       box.insertBefore(av, prow);
     }
-    // v3.101: блок «Уп-вок | Штрих-код» стоит последним в карточке — прямо над кнопками «Нет в наличии» и «Пропустить»
-    box.appendChild(hint);
     // кнопки «Нет в наличии» и «Пропустить» собираем в один ряд под карточкой
     var acts = div('bz-acts'), pars = [];
     var hideHr = function (el) { ['previousSibling', 'nextSibling'].forEach(function (d) { var q2 = el[d]; while (q2 && ((q2.nodeType === 3 && !q2.nodeValue.trim()) || (q2.nodeType === 1 && /^(HR|BR)$/.test(q2.tagName)))) { if (q2.nodeType === 1) { q2.style.display = 'none'; } q2 = q2[d]; } }); };
