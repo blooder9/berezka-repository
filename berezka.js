@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.110
+// @version      3.111
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.110';
+  var VER = '3.111';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1712,14 +1712,91 @@
     });
   }
   // ---------- «Остаток на складе» (offers_rest): кэш по коду товара + догрузка недостающих ----------
+  // ---------- v3.111: картинки товаров — найденная ссылка запоминается (bz-img-v1), кандидаты проверяются
+  // одновременно, а на странице списка картинки всех позиций заранее находятся и прогреваются фоном —
+  // так новые магазины и новые товары попадают в кэш сами, без ручной подгрузки.
+  var IMGK = 'bz-img-v1', IMG_NONE_MS = 3 * 864e5, IMG_OK_MS = 30 * 864e5, imgMem = null, imgQ = {};
+  function imgCache() { if (!imgMem) { imgMem = jget(IMGK) || {}; } return imgMem; }
+  function imgPut(d, u) {
+    var c = imgCache(); c[d] = [u, Date.now()];
+    clearTimeout(imgPut.t); imgPut.t = tmo(function () { try { jset(IMGK, imgMem); } catch (e) {} }, 400);
+  }
+  function imgCands(d, origSrc) {
+    var cand = [], PM = picmap();
+    if (PM.hasOwnProperty(d)) { cand.push(PM[d]); }
+    cand.push('https://berezka.cy/images/berezka/00' + d + '_1.jpg');
+    cand.push('https://berezka.cy/images/berezka/00' + d + '_1.png');
+    if (origSrc) { cand.push(origSrc); }
+    return cand.filter(function (u, i, a) { return u && a.indexOf(u) === i; });
+  }
+  // cb(url) — первая по приоритету рабочая ссылка, или '' если ни одна не загрузилась
+  function imgResolve(d, origSrc, cb) {
+    var c = imgCache()[d], now = Date.now();
+    if (c && c[0] && now - c[1] < IMG_OK_MS) { cb(c[0]); return; }
+    if (c && !c[0] && now - c[1] < IMG_NONE_MS) { cb(''); return; }
+    if (imgQ[d]) { imgQ[d].push(cb); return; }
+    imgQ[d] = [cb];
+    var cand = imgCands(d, origSrc), st0 = cand.map(function () { return 0; }), fin = false;
+    var settle = function () {
+      if (fin) { return; }
+      for (var i = 0; i < cand.length; i++) {
+        if (st0[i] === 0) { return; }
+        if (st0[i] === 1) { break; }
+      }
+      fin = true;
+      var u = i < cand.length ? cand[i] : '';
+      imgPut(d, u);
+      var ws = imgQ[d]; delete imgQ[d];
+      ws.forEach(function (f) { try { f(u); } catch (e) {} });
+    };
+    if (!cand.length) { st0 = []; settle(); return; }
+    cand.forEach(function (u, i) {
+      var t = new Image();
+      t.onload = function () { st0[i] = 1; settle(); };
+      t.onerror = function () { st0[i] = 2; settle(); };
+      t.src = u;
+    });
+  }
+  // фоновый прогрев картинок для позиций списка: по 3 одновременно, только пока вкладка видна
+  function imgWarm(codes) {
+    var list = codes.map(function (c) { return String(c).replace(/\D/g, ''); }).filter(function (d, i, a) {
+      if (!d || a.indexOf(d) !== i) { return false; }
+      var c = imgCache()[d]; return !(c && Date.now() - c[1] < (c[0] ? IMG_OK_MS : IMG_NONE_MS));
+    });
+    var i = 0, run = 0;
+    var next = function () {
+      if (dead()) { return; }
+      if (document.hidden) { tmo(next, 1500); return; }
+      while (run < 3 && i < list.length) {
+        run++;
+        imgResolve(list[i++], null, function () { run--; tmo(next, 30); });
+      }
+    };
+    tmo(next, 600);
+  }
   var REST = {}, restSeq = 0, restWaiters = {};
+  // v3.111: остатки и «собрано по накладным» запоминаются в localStorage между страницами — при переходе
+  // список → товар → список цифры видны сразу, а свежие значения подтягиваются фоном и заменяют их.
+  var RESTK = 'bz-rest-v1', SHIPK = 'bz-ship-v1', REST_MAX = 15 * 60e3, RESTC = {}, restFresh = {};
+  try {
+    var rc0 = jget(RESTK), now0 = Date.now();
+    if (rc0 && rc0.r) { Object.keys(rc0.r).forEach(function (k) { var e = rc0.r[k]; if (e && now0 - e[1] < REST_MAX) { REST[k] = e[0]; RESTC[k] = 1; } }); }
+  } catch (e) {}
+  function restSave(codes) {
+    try {
+      var rc = jget(RESTK) || { r: {} }, now = Date.now(), r = rc.r || {};
+      codes.forEach(function (c) { if (REST.hasOwnProperty(c)) { r[c] = [REST[c], now]; } });
+      Object.keys(r).forEach(function (k) { if (now - r[k][1] > REST_MAX) { delete r[k]; } });
+      jset(RESTK, { r: r });
+    } catch (e) {}
+  }
   function fetchRest(codes, seq) {
     fetch('/br/shops/index.php?page=offers_movement&page2=offers_rest', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'filter_code=' + encodeURIComponent(codes.join(','))
     }).then(function (r) { return r.text(); }).then(function (html) {
-      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var doc = new DOMParser().parseFromString(html, 'text/html'), seen = {};
       var tabs = doc.querySelectorAll('table');
       for (var ti = 0; ti < tabs.length; ti++) {
         var rr = tabs[ti].rows; if (!rr || !rr.length) { continue; }
@@ -1728,12 +1805,13 @@
         if (ci < 0 || ri < 0) { continue; }
         for (var rj = 1; rj < rr.length; rj++) {
           var dc = rr[rj].cells; if (dc.length <= ci || dc.length <= ri) { continue; }
-          REST[dc[ci].textContent.trim()] = dc[ri].textContent.trim();
+          REST[dc[ci].textContent.trim()] = dc[ri].textContent.trim(); seen[dc[ci].textContent.trim()] = 1;
         }
         break;
       }
       // коды, которых нет в ответе, больше не запрашиваем (раньше такой код вызывал бесконечный круг запрос → перестройка → запрос)
-      codes.forEach(function (code) { if (!REST.hasOwnProperty(code)) { REST[code] = '—'; } });
+      codes.forEach(function (code) { if (!seen[code]) { REST[code] = '—'; } delete RESTC[code]; restFresh[code] = 1; });
+      restSave(codes);
     }).then(function () {
       codes.forEach(function (code) {
         var ws = restWaiters[code]; if (!ws) { return; }
@@ -1754,6 +1832,7 @@
   // «мгновенно») собранное количество. Список накладных + печать каждой — тяжёлые запросы, поэтому кэш на SHIP_TTL.
   var SHIP = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
   var SHIP_TTL = 90000;
+  try { var sc0 = jget(SHIPK); if (sc0 && sc0.s && Date.now() - sc0.t < SHIP_TTL) { SHIP = sc0.s; shipReady = true; shipAt = sc0.t; } } catch (e) {}
   function parseShipmentDocs(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var tabs = doc.querySelectorAll('table');
@@ -1811,6 +1890,7 @@
       .catch(function () {})
       .then(function () {
         shipReady = true; shipAt = Date.now(); shipPending = false;
+        try { jset(SHIPK, { t: shipAt, s: SHIP }); } catch (e) {}
         var subs = shipSubs; shipSubs = [];
         subs.forEach(function (fn) { try { fn(); } catch (e) {} });
       });
@@ -2056,6 +2136,11 @@
     var rows = [].slice.call(document.querySelectorAll('tr'));
     if (onListPage()) {
       var missingRest = syncRestColumn(rows);
+      if (!apply.__rf) {
+        apply.__rf = 1;
+        try { imgWarm(rows.filter(function (r) { return r.id && isProd(r); }).map(function (r) { return tx(r.children[1]); })); } catch (e) {}
+        rows.forEach(function (r) { if (r.id && isProd(r)) { var c0 = tx(r.children[1]); if (RESTC[c0] && missingRest.indexOf(c0) < 0) { missingRest.push(c0); } } });
+      }
       if (missingRest.length) { restSeq++; fetchRest(missingRest, restSeq); }
       if (!shipAskedOnce) { shipAskedOnce = true; ensureShip(function () { if (onListPage()) { apply(); } }); }
     }
@@ -2241,7 +2326,7 @@
     });
   }
   // ---------- Страница выбора заказа: тихое фоновое обновление «собрано / надо» по разделам каждые 10 с ----------
-  var LIVE_MS = 1500, LIVE_PAR = 4, liveTm = 0, liveBusy = false;
+  var LIVE_MS = 2000, LIVE_PAR = 2, liveTm = 0, liveBusy = false;
   function onShopsPage() { return qp('page') === 'order_select'; }
   function liveGate() {
     if (document.hidden) { return false; }
@@ -3247,19 +3332,17 @@
       // 2) старая формула «00+артикул» (.jpg, затем .png) — запасной вариант для товаров,
       //    которых ещё нет в словаре (подтверждена реальным примером: Артикул 67101 → SKU 0067101);
       // 3) исходная картинка со страницы (origSrc), если была.
-      var cand = [];
-      var PM = picmap(); if (PM.hasOwnProperty(acodeDigits)) { cand.push(PM[acodeDigits]); }
-      cand.push('https://berezka.cy/images/berezka/00' + acodeDigits + '_1.jpg');
-      cand.push('https://berezka.cy/images/berezka/00' + acodeDigits + '_1.png');
-      if (origSrc) { cand.push(origSrc); }
-      var n = 0;
-      var next = function () {
-        if (n < cand.length) { im.src = cand[n]; n++; }
-        else { done(); if (removeEl && removeEl.parentNode) { removeEl.parentNode.removeChild(removeEl); } }
+      // v3.111: все кандидаты проверяются одновременно (imgResolve), найденная ссылка запоминается
+      var fail = function () {
+        if (origSrc && im.getAttribute('src') !== origSrc) { im.src = origSrc; return; }
+        done(); if (removeEl && removeEl.parentNode) { removeEl.parentNode.removeChild(removeEl); }
       };
-      im.addEventListener('load', done);
-      im.addEventListener('error', next);
-      next();
+      imgResolve(acodeDigits, origSrc, function (u) {
+        if (!u) { fail(); return; }
+        im.addEventListener('load', done, { once: true });
+        im.addEventListener('error', function () { var c = imgCache(); delete c[acodeDigits]; try { jset(IMGK, c); } catch (e) {} fail(); }, { once: true });
+        im.src = u;
+      });
     };
     // картинка товара: обычно лежит не в самой карточке, а в соседней ячейке той же строки
     // (там же, где и секундарные кнопки «НЕТ В НАЛИЧИИ»/«ПРОПУСТИТЬ») — её и используем как есть,
@@ -3292,8 +3375,13 @@
         if (!restWaiters[acode]) { restWaiters[acode] = []; }
         restWaiters[acode].push(finalizeRest);
         if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
-      } else if (!shipReady) {
-        ensureShip(finalizeRest);
+      } else {
+        if (!shipReady) { ensureShip(finalizeRest); }
+        if (RESTC[acode]) {
+          if (!restWaiters[acode]) { restWaiters[acode] = []; }
+          restWaiters[acode].push(finalizeRest);
+          if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
+        }
       }
     }
     head.appendChild(nm); head.appendChild(kvs); box.appendChild(head);
