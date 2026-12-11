@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.114
+// @version      3.116
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.114';
+  var VER = '3.116';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1708,6 +1708,7 @@
         if (!r.ok) { throw 0; }
         var all = dopyDoneGet(), e = all[doc] || (all[doc] = { t: 0, c: {} });
         e.t = Date.now(); e.c[it.code] = it.qty; jset(DOPYK, all);
+        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: 'Сушняк', x: 'Допы' }); } catch (x) {}
         w.remove();
         goTo(location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3', 'replace');
       }).catch(function () {
@@ -4046,18 +4047,82 @@
   window.addEventListener('scroll', onScrollY, { passive: true });
   window.__bzOff = function () { window.removeEventListener('scroll', onScrollY); window.removeEventListener('click', softClick); window.removeEventListener('submit', softSubmit); window.removeEventListener('popstate', softPop); };
 
-  function start() { try { build(); } finally { unhold(); } }
+
+  // ---------- v3.116: журнал действий для дашборда BEREZKA ----------
+  // На карточке товара запоминается, что за товар (код, название, сколько уже собрано). Когда WMS открывает
+  // следующую страницу с action=pick_offer / skip_item / item_not_available / add_new_offer, это действие
+  // записывается в очередь и пачкой уходит на Worker (/ev) вместе с кодом доступа. Повтор той же ссылки
+  // (обновление страницы) второй раз не считается.
+  var EVQ = 'bz-evq-v1', EVCTX = 'bz-evctx-v1', EVSEEN = 'bz-evseen-v1';
+  function evPush(e) {
+    try {
+      var q = jget(EVQ) || []; e.ts = e.ts || Date.now(); q.push(e); if (q.length > 500) { q = q.slice(-500); }
+      jset(EVQ, q);
+    } catch (x) {}
+    clearTimeout(evPush.t); evPush.t = tmo(evFlush, 3000);
+  }
+  function evFlush() {
+    var tok = getToken(), q = jget(EVQ) || [];
+    if (!tok || !q.length || evFlush.busy) { return; }
+    var part = q.slice(0, 200); evFlush.busy = true;
+    try {
+      fetch(AUTH_URL + 'ev', { method: 'POST', keepalive: true, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, dev: devId(), ev: part }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          evFlush.busy = false;
+          if (j && j.ok) { var cur = jget(EVQ) || []; jset(EVQ, cur.slice(part.length)); if (cur.length > part.length) { tmo(evFlush, 500); } }
+        })
+        .catch(function () { evFlush.busy = false; tmo(evFlush, 30000); });
+    } catch (x) { evFlush.busy = false; }
+  }
+  function evHead() {
+    var h1 = document.querySelector('h1'), t = h1 ? tx(h1) : '', i = h1 && h1.querySelector('i');
+    var m = /\(([^)]+)\)/.exec(t);
+    return { shop: i ? tx(i) : ((/\/\s*([^\/]+)$/.exec(t) || [])[1] || '').trim(), st: m ? m[1] : '' };
+  }
+  function evCapture() {
+    var q = new URLSearchParams(location.search), act = q.get('action'), doc = q.get('doc_id') || '', hd = evHead();
+    // контекст карточки товара
+    var pc = document.querySelector('input[name=picked_count]');
+    if (pc && pc.form) {
+      var info = pc.closest('td'), txt = info ? (info.innerText || info.textContent) : '', code = (pc.form.querySelector('input[name=offer_code]') || {}).value || q.get('barcode') || '';
+      var have = /Уже собрано:\s*([\d.,]+)/.exec(txt), nm = info && info.querySelector('b');
+      try { var cx = jget(EVCTX) || {}; cx[doc + '|' + code] = { item: nm ? tx(nm) : '', prev: have ? parseFloat(have[1].replace(',', '.')) : 0, shop: hd.shop, st: hd.st, ts: Date.now() }; var ks = Object.keys(cx); if (ks.length > 60) { delete cx[ks[0]]; } jset(EVCTX, cx); } catch (x) {}
+    }
+    if (!/^(pick_offer|skip_item|item_not_available|add_new_offer)$/.test(act || '')) { evFlush(); return; }
+    var key = location.search;
+    try { var seen = JSON.parse(sessionStorage.getItem(EVSEEN) || '[]'); if (seen.indexOf(key) >= 0) { evFlush(); return; } seen.push(key); sessionStorage.setItem(EVSEEN, JSON.stringify(seen.slice(-80))); } catch (x) {}
+    var c = act === 'pick_offer' ? q.get('offer_code') : act === 'add_new_offer' ? q.get('code') : q.get('barcode');
+    var ctx = (jget(EVCTX) || {})[doc + '|' + c] || {};
+    var e = { t: act === 'pick_offer' ? (ctx.prev > 0 ? 'edit' : 'pick') : act === 'skip_item' ? 'skip' : act === 'item_not_available' ? 'na' : 'add',
+      doc: doc, code: c || '', item: ctx.item || '', shop: hd.shop || ctx.shop || '', st: hd.st || ctx.st || ({ '3': 'Сушняк', '2': 'Охлажденка', '1': 'Заморозка', '0': 'Без типа' })[q.get('storage_type')] || '' };
+    if (!e.item && e.code) { [].some.call(document.querySelectorAll('tr'), function (r) { var td = r.children; if (td.length >= 5 && tx(td[1]) === e.code) { e.item = tx(td[2]); return true; } return false; }); }
+    if (act === 'pick_offer') { e.qty = parseFloat(String(q.get('picked_count') || '').replace(',', '.')); if (ctx.prev > 0) { e.prev = ctx.prev; } }
+    if (act === 'add_new_offer') { e.qty = parseFloat(String(q.get('count') || '').replace(',', '.')); }
+    evPush(e);
+  }
+
+  function start() { try { evCapture(); } catch (e) {} try { build(); } finally { unhold(); } }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
   var AUTH_KEY = 'bz-auth-v1';
   function getToken() { try { return localStorage.getItem(AUTH_KEY) || ''; } catch (e) { return ''; } }
   function setToken(t) { try { if (t) { localStorage.setItem(AUTH_KEY, t); } else { localStorage.removeItem(AUTH_KEY); } } catch (e) {} }
+  // v3.115: вместе с кодом уходит случайный ID устройства и версия скрипта — по ним в сводке /admin видно,
+  // кто, с какого телефона и какой версией пользуется. Имя сотрудника возвращает сервер.
+  function devId() {
+    try {
+      var d = localStorage.getItem('bz-dev-v1');
+      if (!d) { d = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('bz-dev-v1', d); }
+      return d;
+    } catch (e) { return ''; }
+  }
   function verifyToken(tok) {
     try {
-      return fetch(AUTH_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: tok }) })
+      return fetch(AUTH_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: tok, dev: devId(), ver: VER }) })
         .then(function (r) { return r.json(); })
-        .then(function (j) { return !!(j && j.ok); })
+        .then(function (j) { if (j && j.ok && j.name) { try { localStorage.setItem('bz-user-v1', String(j.name)); } catch (e) {} } return !!(j && j.ok); })
         .catch(function () { return null; }); // null — сервер недоступен (не значит «отказано»)
     } catch (e) { return Promise.resolve(null); }
   }
