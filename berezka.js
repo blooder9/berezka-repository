@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.113
+// @version      3.114
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.113';
+  var VER = '3.114';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1851,7 +1851,11 @@
         var c = rows[ri].cells; if (c.length <= iSt || c.length <= iWh || c.length <= iDoc) { continue; }
         var status = c[iSt].textContent.trim(), wh = c[iWh].textContent.trim();
         // v3.113: ACCEPTING тоже вычитаем — товар уже уехал в магазин, но «Остаток на складе» в WMS списывается только после закрытия (CLOSED)
-        if (!/^(NEW|PICKED|ACCEPTING)$/.test(status) || wh !== 'Warehouse') { continue; }
+        // v3.114: плюс закрытые (CLOSED/COMPLETED) накладные с сегодняшней датой
+        var iDt = hdr.indexOf('Дата'), dt = iDt >= 0 && c[iDt] ? c[iDt].textContent.trim() : '';
+        var td0 = new Date(), today = ('0' + td0.getDate()).slice(-2) + '.' + ('0' + (td0.getMonth() + 1)).slice(-2) + '.' + td0.getFullYear();
+        var actual = /^(NEW|PICKED|ACCEPTING)$/.test(status) || (/^(CLOSED|COMPLETED)$/.test(status) && dt.slice(0, 10) === today);
+        if (!actual || wh !== 'Warehouse') { continue; }
         var a = c[iDoc].querySelector('a[href*="print_doc.php"]'); if (!a) { continue; }
         var m = /doc_id=([^&]+)&hash=([0-9a-f]+)/.exec(a.getAttribute('href') || '');
         if (m) {
