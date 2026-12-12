@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.116
+// @version      3.117
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.116';
+  var VER = '3.117';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -4075,6 +4075,22 @@
         .catch(function () { evFlush.busy = false; tmo(evFlush, 30000); });
     } catch (x) { evFlush.busy = false; }
   }
+  // v3.117: отметки «код → раздел» уходят на Worker (для разделов товаров в дашборде) — только если изменились, не чаще раза в 10 минут
+  function marksSync() {
+    try {
+      var tok = getToken(); if (!tok || !MK || !MK.m) { return; }
+      var txt = JSON.stringify([MK.m, MK.n || {}]), h = 0;
+      for (var i = 0; i < txt.length; i++) { h = (h * 31 + txt.charCodeAt(i)) | 0; }
+      var last = jget('bz-marks-sync-v1') || {};
+      if (last.h === h && Date.now() - (last.t || 0) < 6 * 3600e3) { return; }
+      if (Date.now() - (last.t || 0) < 10 * 60e3) { return; }
+      jset('bz-marks-sync-v1', { h: last.h, t: Date.now() });
+      fetch(AUTH_URL + 'marks', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, dev: devId(), ts: MK.ts || 0, m: MK.m, n: MK.n || {} }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.ok) { jset('bz-marks-sync-v1', { h: h, t: Date.now() }); } })
+        .catch(function () {});
+    } catch (e) {}
+  }
   function evHead() {
     var h1 = document.querySelector('h1'), t = h1 ? tx(h1) : '', i = h1 && h1.querySelector('i');
     var m = /\(([^)]+)\)/.exec(t);
@@ -4102,7 +4118,7 @@
     evPush(e);
   }
 
-  function start() { try { evCapture(); } catch (e) {} try { build(); } finally { unhold(); } }
+  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); try { build(); } finally { unhold(); } }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
