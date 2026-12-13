@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.119
+// @version      3.120
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.119';
+  var VER = '3.120';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -3696,7 +3696,8 @@
     try { trackDocsReturn(); } catch (e) {}
     if (st.dark) { decorate(); restylePages(); tightenGap(); wl('load', function () { tightenGap(); }); }
     if (st.dark) { try { dopyStart(); } catch (e) {} try { dopyLink(); } catch (e) {} }
-    if (st.dark) { try { noZoom(); } catch (e) {} }
+    // v3.120: без приближения при вводе — и в режиме «☾ выключен» (вид сайта не меняется, только масштаб не прыгает)
+    try { noZoom(); } catch (e) {}
     try { liveStart(); } catch (e) {}
     try { startLang(); } catch (e) {}
     setLangBtn();
@@ -4123,7 +4124,7 @@
     evPush(e);
   }
 
-  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); try { build(); } finally { unhold(); } }
+  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
