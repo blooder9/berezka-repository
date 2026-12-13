@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.117
+// @version      3.119
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.117';
+  var VER = '3.119';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -3863,11 +3863,15 @@
     window.__bzNZ = 1;
     var tm = 0;
     var isField = function (e) { return !!(e && e.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(button|submit|checkbox|radio|hidden)$/i.test(e.type || '')); };
+    // v3.118: Firefox успевает приблизить поле до нашей блокировки, и тогда vv.scale уже «приближенный».
+    // Запоминаем масштаб, пока поле не в фокусе, и блокируем именно его — Firefox возвращает страницу назад.
+    var base = vv.scale;
+    vv.addEventListener('resize', function () { if (!isField(document.activeElement) && vv.scale > 0) { base = vv.scale; } });
     var lock = function () {
       clearTimeout(tm);
-      var sc = vv.scale;
+      var sc = (base > 0 && vv.scale > base * 1.02) ? base : vv.scale;
       if (!sc || sc <= 0) { return; }
-      var v = sc.toFixed(4), add = 'minimum-scale=' + v + ',maximum-scale=' + v;
+      var v = sc.toFixed(4), add = 'minimum-scale=' + v + ',maximum-scale=' + v + ',user-scalable=no';
       var ex = document.querySelector('meta[name=viewport]');
       // Один и тот же тап по полю обычно вызывает lock() дважды подряд (pointerdown, затем focusin) —
       // если тег создан нами самими (NZ_NEW), просто переписываем его содержимое, а не достраиваем
@@ -3891,7 +3895,8 @@
         if (vm) { vm.remove(); }
       }, delay || 700);
     };
-    dl('focusin', function (e) { if (isField(e.target) && !inBar(e.target)) { lock(); } }, true);
+    dl('focusin', function (e) { if (isField(e.target) && !inBar(e.target)) { lock(); tmo(lock, 120); tmo(lock, 400); } }, true);
+    dl('touchstart', function (e) { var t = e.target; if (t && t.closest && !inBar(t) && isField(t.closest('input,textarea,select'))) { lock(); } }, true);
     dl('focusout', function (e) { if (isField(e.target)) { unlock(); } }, true);
     dl('pointerdown', function (e) {
       var t = e.target; if (!t || !t.closest || inBar(t)) { return; }
