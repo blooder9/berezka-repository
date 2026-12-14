@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.125
+// @version      3.126
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.125';
+  var VER = '3.126';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -949,8 +949,7 @@
     GO + '{--bz-bg:#060a09;--bz-bar:rgba(7,13,11,.86);--bz-s1:rgba(255,255,255,.035);--bz-s2:rgba(255,255,255,.065);--bz-line:rgba(255,255,255,.08);--bz-ln2:rgba(255,255,255,.1);--bz-ln3:rgba(255,255,255,.13);--bz-ln4:rgba(255,255,255,.17);--bz-tx:#eef3f1;--bz-mu:#93a19c;--bz-t2:#b8c4c0;--bz-dim:#4d5a56;--bz-dim2:#64716d;--bz-trk:rgba(255,255,255,.08);--bz-dk1:rgba(255,255,255,.07);--bz-dk2:rgba(255,255,255,.045);--bz-dkmu:#93a19c}',
     GO + ' body{background:linear-gradient(180deg,rgba(63,224,181,.075) 0,rgba(63,224,181,.03) 38%,transparent 70%),radial-gradient(1400px 900px at 100% 0,rgba(63,224,181,.05),transparent 60%),#060a09 !important;background-attachment:fixed !important}',
     GO + ' #bz-bar{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:none !important}',
-    // шрифт сайта
-    GO + ' body,' + GO + ' input:not(.bz),' + GO + ' button:not(.bz),' + GO + ' th,' + GO + ' td,' + GO + ' button.bz,' + GO + ' .bz-tile .v{font-family:' + FONT_O + ' !important}',
+    // v3.125: шрифт — как в светлой теме (системный), Onest убран
     // кромка и мягкий блик сверху у основных блоков, без тяжёлых теней
     GO + ' :is(.bz-doc,.bz-listh,.bz-tile,.bz-sc,.bz-login,table.bz-login,.bz-tiles > .bz-prog,table.bz-rt tr.bz-rr,.bz-pkc,.bz-fbtn,.bz-note,table.bz-scanbox,table.bz-addbox,table.bz-data,table.bz-hdr,.bz-head,.bz-qty){border:2px solid var(--bz-line) !important;box-shadow:none !important;background-image:linear-gradient(180deg,rgba(255,255,255,.04),transparent 45%) !important}',
     GO + ' input.bz-menu:not(.bz),' + GO + ' button.bz-menu:not(.bz){border:2px solid var(--bz-line) !important;box-shadow:none !important}',   // пункты терминала: иконки у них — фоновые картинки, их не трогаем
@@ -969,6 +968,30 @@
     GL + ' input:not(.bz)[type=text],' + GL + ' input:not(.bz)[type=number],' + GL + ' input:not(.bz):not([type]){border:2px solid #d3d7df !important}',
     GL + ' input.bz-menu:not(.bz),' + GL + ' button.bz-menu:not(.bz){border:2px solid #dde0e7 !important}',
     GL + ' #bz-bar{border-bottom:2px solid #dde0e7 !important}',
+    // v3.126: 1) несобранная часть раздела в светлой теме — тёмно-серая, чтобы белые надписи и иконки читались
+    GL + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    // 5) список товаров: светлые строки, цвет раздела — плавным градиентом по всей строке (фон рисуется на строке,
+    // ячейки прозрачные — так градиент один на строку, а скругления ячеек сохраняются), тёмный шрифт; шапка таблицы светлая
+    GL + ' table.bz-tbl tr.bz-r > td{background-color:transparent !important;background-image:none !important;color:#16171a !important}',
+    GL + ' table.bz-tbl tr.bz-r{background:#ffffff}',
+    GL + ' table.bz-tbl tr.bz-r > td:first-child{box-shadow:inset 7px 0 0 #c3c8d2 !important;color:#565a66 !important}',
+    GL + ' table.bz-tbl tr.bz-r > td:nth-child(2) a{color:#16171a !important}',
+    GL + ' table.bz-tbl tr.bz-r > td:nth-child(5),' + GL + ' table.bz-tbl tr.bz-r > td:nth-child(6){color:#565a66 !important}',
+    GL + ' table.bz-tbl tr.bz-r > td:nth-child(2)[data-sec]::before{color:#565a66 !important}',
+    GL + ' table.bz-tbl tr.bz-s-red{background:#fde5e3}',
+    GL + ' table.bz-tbl tr.bz-s-amb{background:#fdefd9}',
+    GL + ' table.bz-tbl tr.bz-s-grn{background:#e0f4e8}',
+    GL + ' table.bz-tbl tr.bz-s-blu{background:#e0ecfb}',
+    GL + ' tr.bz-h td,' + GL + ' tr.bz-h th{background:#ffffff !important;color:#565a66 !important}',
+  ].concat(PORD.map(function (k) {
+    var c = k === 'u' ? 'var(--bz-u,163,230,53)' : PAL[k].c;
+    return GL + ' table.bz-tbl tr.bz-m-' + k + '{background:linear-gradient(90deg,rgba(' + c + ',.55) 0,rgba(' + c + ',.28) 45%,rgba(' + c + ',.08) 100%),#ffffff}';
+  })).concat([
+    // 4) полоска «Прогресс сборки» под верхним меню списка — убрана
+    'html[data-bz^=dash] .bz-tiles > .bz-prog{display:none !important}',
     // эти элементы стоят поверх содержимого — им нужен непрозрачный фон
     GO + ' table.bz-stat td:first-child{background:#0d1513 !important}',
     GO + ' #bz-dopy-ask{background:#0d1513 !important}',
@@ -994,15 +1017,14 @@
     GOA + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
     GOA + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
     GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
-    // 6) полоса слева у магазина — белая, как в новой теме
+    // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
-    GOA + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{border-left:8px solid var(--bz-tx) !important}',
     // 7) «Собрать магазинов» — обычный блок, без оранжевого
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;color:var(--bz-mu) !important}',
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
     // цифры как на сайте: крупные, полужирные, плотные
     GOA + '[data-bz-pg=order_select] .bz-listh b{font-weight:600 !important;letter-spacing:-.02em !important}'
-  ].join('');
+  ]).join('');
   // ---------- Страница сборки/скана товара (order) — кнопки «Скан» и «Добавить» вместо оранжевой заливки светлые ----------
   var OP = 'html[data-bz^=dash][data-bz-pg=order] ';
   css.textContent += [
@@ -1024,8 +1046,7 @@
   cssv.textContent = ':root{' + Object.keys(PALS.dark).map(function (k) { return '--bz-' + k + ':' + PALS.dark[k] + ';'; }).join('') + '}' +
     'html[data-bz=dashdark]{' + Object.keys(PALS.dashdark).map(function (k) { return '--bz-' + k + ':' + PALS.dashdark[k] + ';'; }).join('') + 'color-scheme:dark}' +
     'html[data-bz=dashlight]{' + Object.keys(PALS.dashlight).map(function (k) { return '--bz-' + k + ':' + PALS.dashlight[k] + ';'; }).join('') + 'color-scheme:light}' +
-    // v3.105: в светлой теме список товаров (и «Допы») — такой же, как в тёмной
-    'html[data-bz=dashlight] table.bz-tbl{' + Object.keys(PALS.dashdark).map(function (k) { return '--bz-' + k + ':' + PALS.dashdark[k] + ';'; }).join('') + '}' +
+    // v3.126: в светлой теме список товаров — светлый (раньше был тёмный, как в тёмной теме)
     // пока скрипт не оформил страницу, прячем текст сайта (фон тёмный сразу): так не мелькает старый вид
     'html[data-bz]{background:var(--bz-bg) !important}' +
     'html[data-bz-hold] body{visibility:hidden !important}';
@@ -1034,11 +1055,6 @@
     var hd = document.head || document.documentElement;
     hd.appendChild(cssv); hd.appendChild(css); css.disabled = !st.dark;
     // шрифты шаблона Figma для страницы order_select (Audiowide — название магазина, Bruno Ace — всё остальное)
-    if (!document.getElementById('bz-onest')) {   // v3.123: шрифт сайта для старой темы
-      var fo = document.createElement('link'); fo.id = 'bz-onest'; fo.rel = 'stylesheet';
-      fo.href = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap';
-      hd.appendChild(fo);
-    }
     if (onShopsPage() && !document.getElementById('bz-fonts')) {
       var fl = document.createElement('link'); fl.id = 'bz-fonts'; fl.rel = 'stylesheet';
       fl.href = 'https://fonts.googleapis.com/css2?family=Audiowide&family=Bruno+Ace&display=swap';
