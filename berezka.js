@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.126
+// @version      3.127
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.126';
+  var VER = '3.127';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -969,10 +969,10 @@
     GL + ' input.bz-menu:not(.bz),' + GL + ' button.bz-menu:not(.bz){border:2px solid #dde0e7 !important}',
     GL + ' #bz-bar{border-bottom:2px solid #dde0e7 !important}',
     // v3.126: 1) несобранная часть раздела в светлой теме — тёмно-серая, чтобы белые надписи и иконки читались
-    GL + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-dry.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-cool.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-frz.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-none.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),#4a4e5a var(--p,0%),#4a4e5a 100%) !important}',
     // 5) список товаров: светлые строки, цвет раздела — плавным градиентом по всей строке (фон рисуется на строке,
     // ячейки прозрачные — так градиент один на строку, а скругления ячеек сохраняются), тёмный шрифт; шапка таблицы светлая
     GL + ' table.bz-tbl tr.bz-r > td{background-color:transparent !important;background-image:none !important;color:#16171a !important}',
@@ -2570,7 +2570,7 @@
     liveSchedule();
   }
   // ---------- Таблицы-списки, формы загрузки, ссылки-вкладки, главная ----------
-  var EMPTYV = /^[\s \-–—]*$/;
+  var EMPTYV = /^[\s \-–—]*$/;
   function lighten(rgb) {
     var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || '');
     if (!m) { return ''; }
