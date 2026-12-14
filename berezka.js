@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.123
+// @version      3.125
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.123';
+  var VER = '3.125';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -45,7 +45,7 @@
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
     Object.keys(st).forEach(function (k) { if (sv[k] !== undefined) { st[k] = sv[k]; } });
   } catch (e) {}
-  if (st.skin !== 'old' && st.skin !== 'new') { st.skin = 'old'; }   // v3.122: вид «как на сайте» (3.121) откатан — кто его выбрал, возвращается на старую тему
+  st.skin = 'old';   // v3.124: тема одна — старая; новая тема убрана (кнопка ◐ скрыта)   // v3.122: вид «как на сайте» (3.121) откатан — кто его выбрал, возвращается на старую тему
   st.theme = st.light ? 'dashlight' : 'dashdark';   // оформление одно — «Панель», у него две расцветки: тёмная и светлая
   function save() { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} }
   // Цвета отметок (все с прозрачностью 20 %).
@@ -152,6 +152,20 @@
   function saveMarks() { MK.ts = Date.now(); return writeMarks(); }
   function getLast() { try { return localStorage.getItem(LKEY) || ''; } catch (e) { return ''; } }
   function setLast(u) { try { localStorage.setItem(LKEY, u); } catch (e) {} }
+  // v3.124: «назад» из карточки — всегда в список того же раздела той же накладной (а не в последний открытый где-то список)
+  function listUrlOf(u) {
+    try {
+      var x = new URL(u, location.href);
+      if (x.searchParams.get('page') !== 'order' || !x.searchParams.get('doc_id')) { return ''; }
+      var r = new URL(x.pathname, x.href);
+      r.searchParams.set('page', 'order'); r.searchParams.set('term', x.searchParams.get('term') || '1');
+      r.searchParams.set('doc_id', x.searchParams.get('doc_id'));
+      if (x.searchParams.has('storage_type')) { r.searchParams.set('storage_type', x.searchParams.get('storage_type')); }
+      return r.href;
+    } catch (e) { return ''; }
+  }
+  function isCardUrl(u) { try { var x = new URL(u, location.href); return x.searchParams.get('page') === 'order' && !!(x.searchParams.get('barcode') || x.searchParams.get('action')); } catch (e) { return false; } }
+  function backTarget() { return isCardUrl(location.href) ? (listUrlOf(location.href) || getLast()) : getLast(); }
 
   // ---------- Оформление страницы ----------
   var FF = '"Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif';
@@ -928,6 +942,8 @@
   // Только тёмная расцветка старой темы: светлая и новая тема не меняются.
   var GO = 'html[data-bz=dashdark][data-bz-skin=old]';
   var FONT_O = 'Onest,' + FF;
+  var GOA = 'html[data-bz^=dash][data-bz-skin=old]';   // v3.124: правила списка магазинов — для обеих расцветок
+  var GL = 'html[data-bz=dashlight][data-bz-skin=old]';
   css.textContent += [
     // палитра: поверхности полупрозрачные (сквозь них видно свечение фона), линии — белые 8 %
     GO + '{--bz-bg:#060a09;--bz-bar:rgba(7,13,11,.86);--bz-s1:rgba(255,255,255,.035);--bz-s2:rgba(255,255,255,.065);--bz-line:rgba(255,255,255,.08);--bz-ln2:rgba(255,255,255,.1);--bz-ln3:rgba(255,255,255,.13);--bz-ln4:rgba(255,255,255,.17);--bz-tx:#eef3f1;--bz-mu:#93a19c;--bz-t2:#b8c4c0;--bz-dim:#4d5a56;--bz-dim2:#64716d;--bz-trk:rgba(255,255,255,.08);--bz-dk1:rgba(255,255,255,.07);--bz-dk2:rgba(255,255,255,.045);--bz-dkmu:#93a19c}',
@@ -940,39 +956,52 @@
     GO + ' input.bz-menu:not(.bz),' + GO + ' button.bz-menu:not(.bz){border:2px solid var(--bz-line) !important;box-shadow:none !important}',   // пункты терминала: иконки у них — фоновые картинки, их не трогаем
     GO + ' :is(table.bz-scanbox,table.bz-addbox,table.bz-data,table.bz-hdr){border-collapse:separate !important}',
     GO + ' :is(input.bz-search,a.bz-nav,button.bz-sec,input.bz-sec,a.bz-addbtn){border:2px solid var(--bz-line) !important;box-shadow:none !important}',
+    // v3.124: список товаров — прежний шрифт; под «Остатком» в карточке — без пояснения «склад X − накл. Y»
+    GO + ' table.bz-tbl :is(td,th,b,span,div,a){font-family:' + FF + ' !important}',
+    'html[data-bz^=dash] .bz-rsub{display:none !important}',
+    // v3.124: светлая расцветка — чёткие границы блоков, контрастнее подписи и подсказки в полях
+    GL + '{--bz-mu:#565a66;--bz-dim2:#6c707c;--bz-line:#d9dce4;--bz-ln2:#cfd3dc;--bz-ln3:#c3c8d2}',
+    GL + ' :is(.bz-doc,.bz-listh,.bz-tile,.bz-sc,.bz-login,table.bz-login,.bz-tiles > .bz-prog,.bz-pkc,.bz-fbtn,.bz-note,table.bz-scanbox,table.bz-addbox,table.bz-data,table.bz-hdr,.bz-head,.bz-qty){border:2px solid #dde0e7 !important;box-shadow:0 10px 24px -18px rgba(20,24,40,.35) !important}',
+    GL + ' :is(table.bz-scanbox,table.bz-addbox,table.bz-data,table.bz-hdr){border-collapse:separate !important}',
+    GL + '[data-bz-pg=order_select] .bz-listh.bz-act{background-image:none !important;background-color:#fff !important}',
+    GL + ' :is(input.bz-search,a.bz-nav,button.bz-sec,input.bz-sec,a.bz-addbtn){background-color:#fff !important;border:2px solid #d3d7df !important}',
+    GL + ' input.bz-search::placeholder,' + GL + ' input:not(.bz)::placeholder{color:#7b7f8a !important;opacity:1}',
+    GL + ' input:not(.bz)[type=text],' + GL + ' input:not(.bz)[type=number],' + GL + ' input:not(.bz):not([type]){border:2px solid #d3d7df !important}',
+    GL + ' input.bz-menu:not(.bz),' + GL + ' button.bz-menu:not(.bz){border:2px solid #dde0e7 !important}',
+    GL + ' #bz-bar{border-bottom:2px solid #dde0e7 !important}',
     // эти элементы стоят поверх содержимого — им нужен непрозрачный фон
     GO + ' table.bz-stat td:first-child{background:#0d1513 !important}',
     GO + ' #bz-dopy-ask{background:#0d1513 !important}',
 
     // --- список магазинов ---
     // 3) дата со стрелкой в углу карточки — как в новой теме (шрифт — этой темы); плашка статуса и дата в строке номера скрыты, как там же
-    GO + '[data-bz-pg=order_select] .bz-ddate{display:inline-flex !important;flex:none !important;position:relative !important;top:-14px !important;color:var(--bz-mu) !important;font-size:26px !important;font-weight:500 !important;gap:8px !important}',
-    GO + '[data-bz-pg=order_select] .bz-arr{display:inline-flex !important;align-items:center !important}',
-    GO + '[data-bz-pg=order_select] .bz-arr i{display:block !important;width:24px !important;height:24px !important;flex:none !important;background:rgb(var(--ac)) !important;-webkit-mask:' + ICO_ARR + ' center/contain no-repeat !important;mask:' + ICO_ARR + ' center/contain no-repeat !important}',
-    GO + '[data-bz-pg=order_select] .bz-arr.bz-arr-down i{transform:rotate(180deg) !important}',
-    GO + '[data-bz-pg=order_select] .bz-dtop{align-items:center !important}',
-    GO + '[data-bz-pg=order_select] .bz-badge,' + GO + '[data-bz-pg=order_select] .bz-mdate{display:none !important}',
+    GOA + '[data-bz-pg=order_select] .bz-ddate{display:inline-flex !important;flex:none !important;position:relative !important;top:-14px !important;color:var(--bz-mu) !important;font-size:26px !important;font-weight:500 !important;gap:8px !important}',
+    GOA + '[data-bz-pg=order_select] .bz-arr{display:inline-flex !important;align-items:center !important}',
+    GOA + '[data-bz-pg=order_select] .bz-arr i{display:block !important;width:24px !important;height:24px !important;flex:none !important;background:rgb(var(--ac)) !important;-webkit-mask:' + ICO_ARR + ' center/contain no-repeat !important;mask:' + ICO_ARR + ' center/contain no-repeat !important}',
+    GOA + '[data-bz-pg=order_select] .bz-arr.bz-arr-down i{transform:rotate(180deg) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-dtop{align-items:center !important}',
+    GOA + '[data-bz-pg=order_select] .bz-badge,' + GOA + '[data-bz-pg=order_select] .bz-mdate{display:none !important}',
     // 4) иконки разделов — из новой темы, белые
-    GO + '[data-bz-pg=order_select] .bz-types a::before{background:#fff !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-dry::before{--ic:' + ICO_DRY + '}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-cool::before{--ic:' + ICO_COOL + '}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-frz::before{--ic:' + ICO_FRZ + '}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-none::before{--ic:' + ICO_TYPE + '}',
-    // 5) заливка разделов по проценту сборки — градиенты новой темы, на 20 % прозрачнее; несобранная часть — стекло
-    GO + '[data-bz-pg=order_select] .bz-types a{color:#fff !important;border:2px solid var(--bz-line) !important;box-shadow:none !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,rgba(113,1,1,.8) 0,rgba(255,30,0,.8) var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,rgba(20,36,141,.8) 0,rgba(31,152,212,.8) var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,rgba(52,2,107,.8) 0,rgba(74,0,201,.8) var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,rgba(186,28,0,.8) 0,rgba(248,159,121,.8) var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GO + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GO + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a::before{background:#fff !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry::before{--ic:' + ICO_DRY + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool::before{--ic:' + ICO_COOL + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz::before{--ic:' + ICO_FRZ + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-none::before{--ic:' + ICO_TYPE + '}',
+    // 5) заливка разделов по проценту сборки — градиенты новой темы (v3.124: без прозрачности); несобранная часть — стекло
+    GOA + '[data-bz-pg=order_select] .bz-types a{color:#fff !important;border:0 !important;box-shadow:none !important}',   // v3.124: без рамки — по краям не остаётся незакрашенной полоски
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
     // 6) полоса слева у магазина — белая, как в новой теме
-    GO + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
-    GO + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{border-left:8px solid var(--bz-tx) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
+    GOA + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{border-left:8px solid var(--bz-tx) !important}',
     // 7) «Собрать магазинов» — обычный блок, без оранжевого
-    GO + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;color:var(--bz-mu) !important}',
-    GO + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;color:var(--bz-mu) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
     // цифры как на сайте: крупные, полужирные, плотные
-    GO + '[data-bz-pg=order_select] .bz-listh b{font-weight:600 !important;letter-spacing:-.02em !important}'
+    GOA + '[data-bz-pg=order_select] .bz-listh b{font-weight:600 !important;letter-spacing:-.02em !important}'
   ].join('');
   // ---------- Страница сборки/скана товара (order) — кнопки «Скан» и «Добавить» вместо оранжевой заливки светлые ----------
   var OP = 'html[data-bz^=dash][data-bz-pg=order] ';
@@ -1121,6 +1150,7 @@
     back: '<path d="M19 12H5M11 5l-7 7 7 7"/>',
     brush: '<path d="M9.1 11.9l8.1-8.1a2.85 2.85 0 0 1 4 4l-8.1 8.1"/><path d="M7.1 14.9c-1.7 0-3 1.35-3 3 0 1.3-2.5 1.5-2 2 1.1 1.1 2.5 2 4 2 2.2 0 4-1.8 4-4a3 3 0 0 0-3-3z"/>',
     top: '<path d="M12 19.5v-14M6 11.5l6-6 6 6"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.3V12l3.2 2.1"/>',
     drag: '<path d="M12 3.5v6M9.2 6.3L12 3.5l2.8 2.8M12 20.5v-6M9.2 17.7l2.8 2.8 2.8-2.8M4.5 12h15"/>'
   };
   function ico(name, size) {
@@ -1134,7 +1164,7 @@
   function setIco(el, name, size) { el.textContent = ''; el.appendChild(ico(name, size)); }
 
   // ---------- Панель ----------
-  var K = 1, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
+  var K = 1, bHist, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
   var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть'], ['rest', 'Остаток']], bSort, sortOpen = false, sortInfo, bTheme, bSkin;
   var hasTable = false, hasItem = false, palRow, bPal, hint, swb = {}, ft = 0, bOrd = null, ordOn = false, drag = null;
 
@@ -1184,12 +1214,13 @@
   }
   function say(t, err) { stats.textContent = t; stats.style.color = err ? P.err : P.mu; }
   function layout() {
-    var lu = getLast();
+    var lu = backTarget();
     var showLast = !hasTable && !!lu && lu !== location.href && !document.body.classList.contains('bz-loginpg');
     tools.style.display = (hasTable && sortOpen) ? 'block' : 'none';
     if (bSort) { bSort.style.display = hasTable ? 'inline-flex' : 'none'; bSort.classList.toggle('bz-on', !!(hasTable && sortOpen)); }
     bCol.style.display = 'none';
     last.style.display = showLast ? 'inline-flex' : 'none';
+    if (bHist) { bHist.style.display = (listUrlOf(location.href) && histList().length) ? 'inline-flex' : 'none'; }
     stats.style.display = hasTable ? 'block' : 'none';
     setIco(bCol, st.col ? 'down' : 'up');
     bCol.title = st.col ? 'Показать сортировку' : 'Свернуть';
@@ -1394,6 +1425,55 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) { closeModal(); } });
   }
   function closeModal() { var m = document.getElementById('bz-modal'); if (m) { m.remove(); } }
+  // v3.125: «История» — карточки, открытые в этом разделе этой накладной (переходы между карточками в историю браузера
+  // не копятся, поэтому вернуться к ранее открытой карточке можно отсюда). Хранится в этой вкладке, до 20 последних.
+  var HISTK = 'bz-hist-v1';
+  function histAll() { try { return JSON.parse(sessionStorage.getItem(HISTK) || '{}') || {}; } catch (e) { return {}; } }
+  function histList() { var k = listUrlOf(location.href); return k ? (histAll()[k] || []) : []; }
+  function histAdd() {
+    var t = document.querySelector('table.bz-item[data-bz-code]'); if (!t || !isCardUrl(location.href)) { return; }
+    var k = listUrlOf(location.href); if (!k) { return; }
+    var c = t.getAttribute('data-bz-code'), nEl = document.querySelector('.bz-head .bz-nm') || t.querySelector('td.bz-c-name');
+    var n = nEl ? String(nEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    var u = new URL(location.href); u.searchParams.set('action', 'select_place');
+    ['picked_count', 'offer_code', 'place', 'scan_time', 'count', 'code'].forEach(function (q) { u.searchParams.delete(q); });
+    try {
+      var all = histAll(), arr = (all[k] || []).filter(function (x) { return x.c !== c; });
+      arr.unshift({ u: u.href, c: c, n: n, t: Date.now() });
+      all[k] = arr.slice(0, 20);
+      var ks = Object.keys(all); if (ks.length > 12) { ks.sort(function (a, b) { return ((all[a][0] || {}).t || 0) - ((all[b][0] || {}).t || 0); }); delete all[ks[0]]; }
+      sessionStorage.setItem(HISTK, JSON.stringify(all));
+    } catch (e) {}
+  }
+  function openHist() {
+    closeModal();
+    K = calcK();
+    var cur = (document.querySelector('table.bz-item[data-bz-code]') || { getAttribute: function () { return ''; } }).getAttribute('data-bz-code');
+    var arr = histList();
+    var ov = mk('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:rgba(0,0,0,.74);display:flex;padding:1em;overflow:auto;color:' + P.tx + ';font:15px/1.4 "Segoe UI",Roboto,Arial,sans-serif;');
+    ov.id = 'bz-modal'; ov.style.fontSize = (15 * K) + 'px';
+    ov.addEventListener('click', function (e) { if (e.target === ov) { closeModal(); } });
+    var card = mk('div', 'width:100%;max-width:26em;margin:auto;background:#0d1513;border:1px solid ' + P.line + ';border-radius:1.1em;padding:1.1em;display:flex;flex-direction:column;gap:.55em;box-sizing:border-box;');
+    if (document.documentElement.getAttribute('data-bz') === 'dashlight') { card.style.background = '#ffffff'; }
+    var head = mk('div', 'display:flex;align-items:center;gap:.6em;');
+    head.appendChild(mk('div', 'flex:1;font-size:1.15em;font-weight:700;color:' + P.tx + ';', 'История'));
+    var x = btn('✕'); x.style.minWidth = '2.4em'; x.style.minHeight = '2.4em'; x.addEventListener('click', closeModal); head.appendChild(x);
+    card.appendChild(head);
+    card.appendChild(mk('div', 'font-size:.85em;color:' + P.mu + ';', 'Карточки, открытые в этом разделе — последние сверху.'));
+    if (!arr.length) { card.appendChild(mk('div', 'padding:1em 0;color:' + P.mu + ';text-align:center;', 'Пока пусто')); }
+    arr.forEach(function (h) {
+      var b = btn(''); b.style.cssText += ';display:flex;align-items:center;gap:.7em;justify-content:flex-start;text-align:left;min-height:3.2em;padding:.5em .8em;width:100%;';
+      if (h.c === cur) { b.classList.add('bz-on'); }
+      b.appendChild(mk('b', 'flex:none;min-width:4.2em;font-variant-numeric:tabular-nums;color:' + P.gold + ';', h.c));
+      b.appendChild(mk('span', 'flex:1;min-width:0;font-weight:500;line-height:1.25;', h.n || '—'));
+      var m = Math.max(0, Math.round((Date.now() - h.t) / 60000));
+      b.appendChild(mk('span', 'flex:none;font-size:.8em;color:' + P.mu + ';', m < 1 ? 'сейчас' : m + ' мин'));
+      b.addEventListener('click', function () { closeModal(); if (h.c !== cur) { goTo(h.u, 'push'); } });
+      card.appendChild(b);
+    });
+    ov.appendChild(card);
+    document.body.appendChild(ov);
+  }
   // Окно «Разделы и цвета»: 4 вида сборки (Сушняк, Морозка, Охлажденка, Без типа), у каждого свои названия разделов и свой цвет в последней строке
   function openSections(tab) {
     closeModal();
@@ -1840,10 +1920,10 @@
   var REST = {}, restSeq = 0, restWaiters = {};
   // v3.111: остатки и «собрано по накладным» запоминаются в localStorage между страницами — при переходе
   // список → товар → список цифры видны сразу, а свежие значения подтягиваются фоном и заменяют их.
-  var RESTK = 'bz-rest-v1', SHIPK = 'bz-ship-v1', REST_MAX = 15 * 60e3, RESTC = {}, restFresh = {};
+  var RESTK = 'bz-rest-v1', SHIPK = 'bz-ship-v1', REST_MAX = 15 * 60e3, RESTC = {}, restFresh = {}, RESTT = {}, REST_EVERY = 10000;   // v3.124: остатки в списке — раз в 10 с
   try {
     var rc0 = jget(RESTK), now0 = Date.now();
-    if (rc0 && rc0.r) { Object.keys(rc0.r).forEach(function (k) { var e = rc0.r[k]; if (e && now0 - e[1] < REST_MAX) { REST[k] = e[0]; RESTC[k] = 1; } }); }
+    if (rc0 && rc0.r) { Object.keys(rc0.r).forEach(function (k) { var e = rc0.r[k]; if (e && now0 - e[1] < REST_MAX) { REST[k] = e[0]; RESTT[k] = e[1]; if (now0 - e[1] >= REST_EVERY) { RESTC[k] = 1; } } }); }
   } catch (e) {}
   function restSave(codes) {
     try {
@@ -1873,7 +1953,7 @@
         break;
       }
       // коды, которых нет в ответе, больше не запрашиваем (раньше такой код вызывал бесконечный круг запрос → перестройка → запрос)
-      codes.forEach(function (code) { if (!seen[code]) { REST[code] = '—'; } delete RESTC[code]; restFresh[code] = 1; });
+      codes.forEach(function (code) { if (!seen[code]) { REST[code] = '—'; } delete RESTC[code]; restFresh[code] = 1; RESTT[code] = Date.now(); });
       restSave(codes);
     }).then(function () {
       codes.forEach(function (code) {
@@ -1882,6 +1962,7 @@
         ws.forEach(function (fn) { try { fn(); } catch (e) {} });
       });
       if (seq === restSeq && onListPage()) { apply(); }
+      else if (seq < 0 && onListPage()) { syncRestColumn([].slice.call(document.querySelectorAll('tr'))); }
     }).catch(function () {
       codes.forEach(function (code) {
         var ws = restWaiters[code]; if (!ws) { return; }
@@ -1889,6 +1970,25 @@
         ws.forEach(function (fn) { try { fn(); } catch (e) {} });
       });
     });
+  }
+  // v3.124: пока открыт список товаров — тихо обновляем остатки раз в 10 с (только те, что старше 10 с), без перестройки списка
+  var restTm = 0;
+  function restTickStart() {
+    clearTimeout(restTm);
+    restTm = tmo(function tick() {
+      if (dead() || !onListPage()) { return; }
+      if (!document.hidden && !document.querySelector('#bz-modal')) {
+        var now = Date.now(), codes = [];
+        [].forEach.call(document.querySelectorAll('tr'), function (r) { if (r.id && isProd(r)) { var c = tx(r.children[1]); if (c && !(now - (RESTT[c] || 0) < REST_EVERY - 2000) && codes.indexOf(c) < 0) { codes.push(c); } } });
+        if (codes.length) { fetchRestQuiet(codes); }
+        ensureShip(function () { if (onListPage() && !dead()) { syncRestColumn([].slice.call(document.querySelectorAll('tr'))); } });
+      }
+      restTm = tmo(tick, REST_EVERY);
+    }, REST_EVERY);
+  }
+  function fetchRestQuiet(codes) {
+    var my = ++restSeq; codes.forEach(function (c) { RESTT[c] = Date.now(); });   // не дублируем запрос, пока ждём ответ
+    fetchRest(codes, -my);   // отрицательный номер: по ответу обновляем только колонку «Ост.», список не перестраиваем
   }
   // ---------- «Живой» остаток: из «Остаток на складе» (REST) вычитаем «Кол-во (собрано)» по всем открытым
   // накладным склада Warehouse (статус NEW/PICKED) — печать каждой из них отдаёт актуальное (редактируется
@@ -2212,6 +2312,7 @@
         apply.__rf = 1;
         try { imgWarm(rows.filter(function (r) { return r.id && isProd(r); }).map(function (r) { return tx(r.children[1]); })); } catch (e) {}
         rows.forEach(function (r) { if (r.id && isProd(r)) { var c0 = tx(r.children[1]); if (RESTC[c0] && missingRest.indexOf(c0) < 0) { missingRest.push(c0); } } });
+        restTickStart();
       }
       if (missingRest.length) { restSeq++; fetchRest(missingRest, restSeq); }
       if (!shipAskedOnce) { shipAskedOnce = true; ensureShip(function () { if (onListPage()) { apply(); } }); }
@@ -3653,15 +3754,16 @@
     bLang = ib('', 'Язык страницы');
     setLangBtn();
     bTheme = ib('', 'Светлая тема'); setIco(bTheme, 'sun');
-    bSkin = ib('', 'Старая тема (3.73)'); setIco(bSkin, 'theme'); bSkin.classList.toggle('bz-on', st.skin === 'old');
+    bSkin = ib('', 'Старая тема (3.73)'); setIco(bSkin, 'theme'); bSkin.classList.toggle('bz-on', st.skin === 'old'); bSkin.style.display = 'none';   // v3.124: новая тема убрана
     bRef = ib('', 'Обновить страницу'); setIco(bRef, 'refresh');
     bOrd = ib('', 'Порядок товаров в разделе (перетягивание)'); setIco(bOrd, 'drag'); bOrd.style.display = 'none';
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
     last = ib('', 'К списку'); setIco(last, 'back', '1.5em'); last.style.display = 'none';
+    bHist = ib('', 'История'); setIco(bHist, 'clock'); bHist.style.display = 'none';
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
     icons.className = 'bz-icons';
-    icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
+    icons.appendChild(bHist); icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
     statRow = mk('div', 'display:flex;gap:.45em;align-items:center;');
     statRow.appendChild(last); statRow.appendChild(stats); statRow.appendChild(icons);
 
@@ -3707,12 +3809,19 @@
     fab.type = 'button'; fab.className = 'bz'; fab.style.display = 'none'; fab.setAttribute('aria-label', 'Наверх');
     document.body.appendChild(fab);
 
-    last.addEventListener('click', function () { var u = getLast(); if (u) { goTo(u); } });
+    bHist.addEventListener('click', openHist);
+    last.addEventListener('click', function () {
+      var u = backTarget(); if (!u) { return; }
+      // карточку открыли из этого же списка — шаг назад по истории: мгновенно и с прежней прокруткой
+      var hs = history.state;
+      if (hs && hs.bzList && pgKey(new URL(hs.bzList)) === pgKey(new URL(u))) { history.back(); return; }
+      goTo(u, 'push');
+    });
     bRef.addEventListener('click', function () { try { say('Обновляю…', false); goTo(clean(location.href).href, 'replace'); } catch (e) { location.reload(); } });
     // язык переключается на месте, без перезагрузки страницы
     bLang.addEventListener('click', function () { langSet(st.lang === '' ? 'ru' : st.lang === 'ru' ? 'en' : ''); });
     bTheme.addEventListener('click', function () { st.light = !st.light; save(); applyTheme(); });
-    bSkin.addEventListener('click', function () { st.skin = st.skin === 'old' ? 'new' : 'old'; save(); applyTheme(); });
+    bSkin.addEventListener('click', function () { st.skin = 'old'; save(); applyTheme(); });
     bDark.addEventListener('click', function () { st.dark = !st.dark; save(); say('Обновляю…', false); location.reload(); });
     bPal.addEventListener('click', function () { if (!paintOn && ordOn) { setOrd(false); } if (!paintOn && sortOpen) { sortOpen = false; layout(); } setPaint(!paintOn); });
     bOrd.addEventListener('click', function () { setOrd(!ordOn); });
@@ -3752,13 +3861,16 @@
     try { trackReturn(); } catch (e) {}
     try { trackDocsReturn(); } catch (e) {}
     if (st.dark) { decorate(); restylePages(); tightenGap(); wl('load', function () { tightenGap(); }); }
-    if (st.dark) { try { dopyStart(); } catch (e) {} try { dopyLink(); } catch (e) {} }
+    // v3.124: «Допы» временно выключены целиком (кнопка, таблица и запросы к Google-таблице) — вернёмся к ним позже
+    // v3.125: кнопка «Допы» в «Без типа» — снова есть (ссылка на таблицу); таблица «Допы» в Сушняке пока выключена
+    if (st.dark) { try { dopyLink(); } catch (e) {} }
     // v3.120: без приближения при вводе — и в режиме «☾ выключен» (вид сайта не меняется, только масштаб не прыгает)
     try { noZoom(); } catch (e) {}
     try { liveStart(); } catch (e) {}
     try { startLang(); } catch (e) {}
     setLangBtn();
     hasItem = !!document.querySelector('table.bz-item[data-bz-code]');
+    if (hasItem) { try { histAdd(); } catch (e) {} }
     tintItems(); paintSw(); layout();
     if (hasTable) { try { setLast(clean(location.href).href); } catch (e) {} }
     // После «Добавить» из адреса убираем параметры действия, чтобы обновление страницы не добавило товар ещё раз.
@@ -4008,15 +4120,9 @@
     var my = window.__bzNav = (window.__bzNav || 0) + 1;
     softBar(true);
     var got = false;
-    fetch(to.href, { credentials: 'same-origin', redirect: 'follow', cache: mode === 'replace' ? 'reload' : 'default' }).then(function (r) {
-      var ct = r.headers.get('content-type') || '';
-      if (!/html/i.test(ct)) { throw 0; }
-      return r.arrayBuffer().then(function (buf) {
-        var m = /charset=([^;\s]+)/i.exec(ct), enc = (m && m[1]) || document.characterSet || 'utf-8', txt;
-        try { txt = new TextDecoder(enc).decode(buf); } catch (e) { txt = new TextDecoder('utf-8').decode(buf); }
-        return { url: r.url || to.href, html: txt };
-      });
-    }).then(function (o) {
+    var pf = mode !== 'replace' && window.__bzPF && window.__bzPF[to.href];
+    if (window.__bzPF) { delete window.__bzPF[to.href]; }
+    (pf && Date.now() - pf.t < 4000 ? pf.p : softFetch(to.href, mode)).then(function (o) {
       if (my !== window.__bzNav) { return; }
       got = true;
       swapDoc(o.url, o.html, mode);
@@ -4029,6 +4135,34 @@
       else { location.href = to.href; }
     });
     return true;
+  }
+  function softFetch(href, mode) {
+    return fetch(href, { credentials: 'same-origin', redirect: 'follow', cache: mode === 'replace' ? 'reload' : 'default' }).then(function (r) {
+      var ct = r.headers.get('content-type') || '';
+      if (!/html/i.test(ct)) { throw 0; }
+      return r.arrayBuffer().then(function (buf) {
+        var m = /charset=([^;\s]+)/i.exec(ct), enc = (m && m[1]) || document.characterSet || 'utf-8', txt;
+        try { txt = new TextDecoder(enc).decode(buf); } catch (e) { txt = new TextDecoder('utf-8').decode(buf); }
+        return { url: r.url || href, html: txt };
+      });
+    });
+  }
+  // v3.124: страница начинает грузиться уже в момент касания (палец ещё на экране), а не после отпускания —
+  // только для ссылок без действия (action=…): списки разделов, главная, список заказов. Карточки товара и
+  // любые действия так не загружаются, чтобы ничего не выполнить случайно.
+  function softPre(e) {
+    if (!st.dark || !softAllowed() || !window.fetch) { return; }
+    var a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a) { return; }
+    var t = a.getAttribute('target'); if (t && !/^_self$/i.test(t)) { return; }
+    var to; try { to = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
+    if (to.origin !== location.origin || !/^https?:$/.test(to.protocol) || to.searchParams.has('action') || to.searchParams.has('barcode')) { return; }
+    var pgn = to.searchParams.get('page') || '';
+    if (!(pgn === 'order' && to.searchParams.get('doc_id')) && ['order_select', 'terminal', 'main'].indexOf(pgn) < 0) { return; }   // только безопасные страницы-списки
+    if (pgKey(to) === pgKey(location)) { return; }
+    var m = window.__bzPF = window.__bzPF || {};
+    if (m[to.href] && Date.now() - m[to.href].t < 4000) { return; }
+    var p = softFetch(to.href, 'push'); p.catch(function () { delete m[to.href]; });
+    m[to.href] = { t: Date.now(), p: p };
   }
   // Положение прокрутки запоминаем в записи истории: при «Назад» страница встаёт на то же место, как при обычной загрузке.
   function saveY() {
@@ -4050,8 +4184,19 @@
     if (to.origin !== location.origin) { location.href = u; return; }
     var y = mode === 'pop' ? ((history.state && typeof history.state.bzY === 'number') ? history.state.bzY : 0) : mode === 'replace' ? window.scrollY : 0;
     if (mode === 'push') { saveY(); }
-    if (mode === 'push' && to.href !== location.href) { history.pushState({ bz: 1 }, '', to.href); }
-    else if (mode === 'replace' && to.href !== location.href) { history.replaceState({ bz: 1 }, '', to.href); }
+    // v3.124: запись истории помнит список, из которого открыта карточка (bzList); переходы карточка → карточка
+    // заменяют запись, а не добавляют — так системная кнопка «Назад» из любой карточки ведёт в список раздела
+    var fromList = !isCardUrl(location.href) && listUrlOf(location.href) ? location.href : '';
+    var keepList = (history.state && history.state.bzList) || '';
+    if (mode === 'push' && isCardUrl(location.href) && listUrlOf(location.href) && listUrlOf(location.href) === listUrlOf(to.href)) {
+      // из карточки в ту же накладную/раздел: в другую карточку — заменяем запись; обратно в список — если список стоит прямо перед карточкой, просто возвращаемся к нему
+      mode = 'replace'; y = 0;
+      if (!isCardUrl(to.href) && keepList && pgKey(new URL(keepList)) === pgKey(to)) { window.__bzBackDup = 1; }
+    }
+    var nst = { bz: 1 };
+    if (isCardUrl(to.href)) { var lu2 = mode === 'push' ? fromList : keepList; if (lu2 && listUrlOf(lu2) === listUrlOf(to.href)) { nst.bzList = listUrlOf(lu2); } }
+    if (mode === 'push' && to.href !== location.href) { history.pushState(nst, '', to.href); }
+    else if (mode === 'replace') { history.replaceState(nst, '', to.href); }
     window.__bzLoc = pgKey(to);
     // document.open() сбрасывает обработчики, навешанные на document (проверено), поэтому
     // __bzNZ (как и __bzSort/__bzLang) обязателен к сбросу — иначе после первого же перехода
@@ -4066,6 +4211,8 @@
     document.close();
     try { window.scrollTo(0, 0); } catch (e) {}
     restoreY(y);
+    // вернулись из карточки в тот же список, что лежит в истории прямо перед ней — встаём на ту запись (без лишнего шага «Назад»)
+    if (window.__bzBackDup) { window.__bzBackDup = 0; window.setTimeout(function () { try { history.back(); } catch (e) {} }, 0); }
     // Если скрипт по какой-то причине не оформил новую страницу — загружаем её обычным способом.
     window.setTimeout(function () { if (st.dark && !document.getElementById('bz-bar')) { softBroken(); location.reload(); } }, 3500);
   }
@@ -4105,10 +4252,11 @@
   if (window.__bzOff) { try { window.__bzOff(); } catch (e) {} }
   window.__bzLoc = pgKey(location);
   window.addEventListener('click', softClick);
+  window.addEventListener('pointerdown', softPre, { passive: true });
   window.addEventListener('submit', softSubmit);
   window.addEventListener('popstate', softPop);
   window.addEventListener('scroll', onScrollY, { passive: true });
-  window.__bzOff = function () { window.removeEventListener('scroll', onScrollY); window.removeEventListener('click', softClick); window.removeEventListener('submit', softSubmit); window.removeEventListener('popstate', softPop); };
+  window.__bzOff = function () { window.removeEventListener('pointerdown', softPre, { passive: true }); window.removeEventListener('scroll', onScrollY); window.removeEventListener('click', softClick); window.removeEventListener('submit', softSubmit); window.removeEventListener('popstate', softPop); };
 
 
   // ---------- v3.116: журнал действий для дашборда BEREZKA ----------
