@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.128
+// @version      3.130
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.128';
+  var VER = '3.130';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1166,6 +1166,7 @@
     back: '<path d="M19 12H5M11 5l-7 7 7 7"/>',
     brush: '<path d="M9.1 11.9l8.1-8.1a2.85 2.85 0 0 1 4 4l-8.1 8.1"/><path d="M7.1 14.9c-1.7 0-3 1.35-3 3 0 1.3-2.5 1.5-2 2 1.1 1.1 2.5 2 4 2 2.2 0 4-1.8 4-4a3 3 0 0 0-3-3z"/>',
     top: '<path d="M12 19.5v-14M6 11.5l6-6 6 6"/>',
+    upload: '<path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9"/><path d="M5 19.5h14"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.3V12l3.2 2.1"/>',
     drag: '<path d="M12 3.5v6M9.2 6.3L12 3.5l2.8 2.8M12 20.5v-6M9.2 17.7l2.8 2.8 2.8-2.8M4.5 12h15"/>'
   };
@@ -1180,7 +1181,7 @@
   function setIco(el, name, size) { el.textContent = ''; el.appendChild(ico(name, size)); }
 
   // ---------- Панель ----------
-  var K = 1, bHist, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
+  var K = 1, bHist, bPub, bar, tools, chips, stats, statRow, last, bDark, bRef, bCol, bLang, fab, sbtn = {};
   var skeys = [['color', 'Раздел'], ['n', '№'], ['code', 'Код'], ['name', 'Название'], ['need', 'Надо'], ['have', 'Есть'], ['rest', 'Остаток']], bSort, sortOpen = false, sortInfo, bTheme, bSkin;
   var hasTable = false, hasItem = false, palRow, bPal, hint, swb = {}, ft = 0, bOrd = null, ordOn = false, drag = null;
 
@@ -3786,10 +3787,11 @@
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
     last = ib('', 'К списку'); setIco(last, 'back', '1.5em'); last.style.display = 'none';
     bHist = ib('', 'История'); setIco(bHist, 'clock'); bHist.style.display = 'none';
+    bPub = ib('', 'Отправить на все хенди'); setIco(bPub, 'upload'); bPub.style.display = mkIsAdmin() ? '' : 'none';
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
     icons.className = 'bz-icons';
-    icons.appendChild(bHist); icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
+    icons.appendChild(bPub); icons.appendChild(bHist); icons.appendChild(bSort); icons.appendChild(bOrd); icons.appendChild(bPal); icons.appendChild(bLang); icons.appendChild(bRef); icons.appendChild(bTheme); icons.appendChild(bSkin); icons.appendChild(bDark);
     statRow = mk('div', 'display:flex;gap:.45em;align-items:center;');
     statRow.appendChild(last); statRow.appendChild(stats); statRow.appendChild(icons);
 
@@ -3836,6 +3838,7 @@
     document.body.appendChild(fab);
 
     bHist.addEventListener('click', openHist);
+    bPub.addEventListener('click', marksPublish);
     last.addEventListener('click', function () {
       var u = backTarget(); if (!u) { return; }
       // карточку открыли из этого же списка — шаг назад по истории: мгновенно и с прежней прокруткой
@@ -4336,12 +4339,51 @@
       if (last.h === h && Date.now() - (last.t || 0) < 6 * 3600e3) { return; }
       if (Date.now() - (last.t || 0) < 10 * 60e3) { return; }
       jset('bz-marks-sync-v1', { h: last.h, t: Date.now() });
+      // v3.130: сюда уходят только цвета для дашборда; на другие хенди настройки ADMIN отправляет кнопкой (marksPublish)
       fetch(AUTH_URL + 'marks', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, dev: devId(), ts: MK.ts || 0, m: MK.m, n: MK.n || {} }) })
         .then(function (r) { return r.json(); })
         .then(function (j) { if (j && j.ok) { jset('bz-marks-sync-v1', { h: h, t: Date.now() }); } })
         .catch(function () {});
     } catch (e) {}
   }
+  // v3.129/3.130: общие настройки с хенди ADMIN — цвета товаров, разделы и их порядок, свои цвета, количество в пачке.
+  // ADMIN отправляет их кнопкой «Отправить на все хенди» (только по нажатию), остальные хенди при каждом новом
+  // выпуске забирают их целиком (проверка не чаще раза в минуту).
+  function marksPublish() {
+    var tok = getToken(); if (!tok || !mkIsAdmin()) { return; }
+    if (!window.confirm('Отправить цвета товаров, разделы, порядок и количество в пачке с этого хенди на все хенди?\nУ остальных их настройки будут заменены этими.')) { return; }
+    var full = { ts: Date.now(), m: MK.m, o: MK.o || {}, n: MK.n || {}, cu: MK.cu || {}, pk: MK.pk || {} };
+    flash('Отправляю…');
+    fetch(AUTH_URL + 'marks', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, dev: devId(), ts: MK.ts || 0, m: MK.m, n: MK.n || {}, full: full }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { try { localStorage.setItem('bz-marks-master-ts', String(full.ts)); } catch (e) {} flash('Отправлено — на других хенди появится в течение минуты'); }
+        else { flash('Не отправилось: сервер не принял (вход под ADMIN?)'); }
+      })
+      .catch(function () { flash('Не отправилось: нет связи с сервером'); });
+  }
+  function mkIsAdmin() { try { return localStorage.getItem('bz-user-v1') === 'ADMIN'; } catch (e) { return false; } }
+  function marksPull() {
+    try {
+      var tok = getToken(); if (!tok || !window.fetch) { return; }
+      var lp = +(localStorage.getItem('bz-marks-pull-t') || 0); if (Date.now() - lp < 60e3) { return; }
+      localStorage.setItem('bz-marks-pull-t', String(Date.now()));
+      fetch(AUTH_URL + 'marks', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, op: 'get' }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var f = j && j.ok && j.full; if (!f || !f.m || typeof f.m !== 'object') { return; }
+          var seen = +(localStorage.getItem('bz-marks-master-ts') || 0), ts = +f.ts || 0;
+          if (!(ts > seen)) { return; }   // этот выпуск уже применён
+          if (mkIsAdmin() && (MK.ts || 0) >= ts) { localStorage.setItem('bz-marks-master-ts', String(ts)); return; }   // у ADMIN свои новее
+          MK = { ts: ts, m: f.m, o: f.o || {}, n: f.n || {}, cu: f.cu || {}, pk: f.pk || {} };
+          writeMarks();
+          localStorage.setItem('bz-marks-master-ts', String(ts));
+          if (!dead()) { try { if (onListPage()) { apply(); } tintItems(); } catch (e) {} }
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
   function evHead() {
     var h1 = document.querySelector('h1'), t = h1 ? tx(h1) : '', i = h1 && h1.querySelector('i');
     var m = /\(([^)]+)\)/.exec(t);
@@ -4369,7 +4411,7 @@
     evPush(e);
   }
 
-  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} }
+  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); tmo(function () { try { marksPull(); } catch (e) {} }, 1500); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
