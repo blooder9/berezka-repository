@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.127
+// @version      3.128
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.127';
+  var VER = '3.128';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -2182,13 +2182,23 @@
   }
   // Не даём браузеру самому восстанавливать прокрутку (он делает это позже и сбивает позицию), и держим позицию, пока не коснулись экрана.
   function holdScroll(fn) {
-    var stop = false, tm = [];
+    var stop = false, tm = [], ro = null;
     try { history.scrollRestoration = 'manual'; } catch (e) {}
-    var halt = function () { stop = true; tm.forEach(clearTimeout); };
+    var halt = function () { stop = true; tm.forEach(clearTimeout); if (ro) { ro.disconnect(); } };
     ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) { wl(ev, halt, { once: true, passive: true, capture: true }); });
     var run = function (final) { if (!stop) { fn(final); } };
     run(false);
     [120, 350, 700, 1200, 2000].forEach(function (d) { tm.push(tmo(function () { run(false); }, d)); });
+    // v3.128: пока страница дорисовывается (остатки, допы, картинки), высота блоков выше меняется — поправляем позицию
+    // сразу при изменении размеров, до отрисовки кадра (ResizeObserver), а не по таймеру: так список не «прыгает»
+    window.__bzHold = Date.now();
+    if (window.ResizeObserver && document.body) {
+      var t0 = Date.now();
+      ro = new ResizeObserver(function () { if (!stop && Date.now() - t0 < 3000) { fn(false); } else { ro.disconnect(); } });
+      ro.observe(document.body);
+      var tbl = document.querySelector('table.bz-tbl'); if (tbl) { ro.observe(tbl); }
+      tm.push(tmo(function () { ro.disconnect(); }, 3100));
+    }
     wl('load', function () { tm.push(tmo(function () { run(true); }, 150)); });
     if (document.readyState === 'complete') { tm.push(tmo(function () { run(true); }, 450)); }
   }
@@ -4190,11 +4200,25 @@
     if (!(y > 0)) { return; }
     var moved = false, stop = function () { moved = true; };
     ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, stop, { once: true, passive: true, capture: true }); });
-    var go = function () { if (!moved && Math.abs(window.scrollY - y) > 2) { window.scrollTo(0, y); } };
+    // v3.128: пока страница не дорисована, она короче сохранённой прокрутки — браузер упёрся бы в низ и прокрутка «прыгнула»;
+    // временно даём странице нужную высоту
+    try { if (document.body) { document.body.style.minHeight = (y + window.innerHeight + 50) + 'px'; window.setTimeout(function () { document.body.style.minHeight = ''; }, 2600); } } catch (e) {}
+    // v3.128: если на странице уже работает точный возврат к строке/карточке (holdScroll) — не спорим с ним
+    var go = function () { if (window.__bzHold && Date.now() - window.__bzHold < 3500) { return; } if (!moved && Math.abs(window.scrollY - y) > 2) { window.scrollTo(0, y); } };
     go();
     [100, 300, 700, 1300].forEach(function (d) { window.setTimeout(go, d); });
     window.addEventListener('load', function () { window.setTimeout(go, 50); }, { once: true });
+    // v3.128: страница после возврата ещё дорастает (строки, остатки) — возвращаем прокрутку сразу при каждом изменении
+    // размера, до отрисовки кадра; на это время отключаем «якорение» браузера, чтобы он не сдвигал список сам
+    if (window.ResizeObserver && document.body) {
+      var de = document.documentElement, t0 = Date.now();
+      de.style.overflowAnchor = 'none';
+      var ro = new ResizeObserver(function () { if (moved || Date.now() - t0 > 2500) { ro.disconnect(); de.style.overflowAnchor = ''; return; } go(); });
+      ro.observe(document.body);
+      window.setTimeout(function () { ro.disconnect(); de.style.overflowAnchor = ''; }, 2600);
+    }
   }
+  try { history.scrollRestoration = 'manual'; } catch (e) {}   // v3.128: прокрутку при «Назад» восстанавливает скрипт, браузер не вмешивается
   function swapDoc(u, html, mode) {
     var to = new URL(u);
     if (to.origin !== location.origin) { location.href = u; return; }
