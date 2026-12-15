@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.130
+// @version      3.134
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.130';
+  var VER = '3.134';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1019,6 +1019,8 @@
     GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
     // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
+    // v3.134: у карточек магазинов слева — серая полоса 5px; левые углы карточки прямые, чтобы полоса шла ровно, без закруглений
+    GOA + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{border-left:5px solid #8a8f9a !important;border-top-left-radius:0 !important;border-bottom-left-radius:0 !important}',
     // 7) «Собрать магазинов» — обычный блок, без оранжевого
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;color:var(--bz-mu) !important}',
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
@@ -2148,7 +2150,7 @@
     var ref = null; try { ref = document.referrer ? new URL(document.referrer) : null; } catch (e) { }
     var fresh = !!(r && r.go && now - r.go < 30e3);
     var first = fresh && (ref ? (!!r.from && ref.href.split('#')[0] === r.from) : now - r.go < 8e3);
-    if (first && r.c !== qp('barcode')) { location.replace(listUrl()); return; }
+    if (first && r.c !== qp('barcode')) { if (window.__bzBM && softAllowed()) { goTo(listUrl(), 'replace'); } else { location.replace(listUrl()); } return; }
     if (fresh) { r.go = 0; r.exact = 0; jset(RKEY, r); }   // этот переход «использован»: следующие нажатия не считаются автопереходом
     if (!r || r.c !== qp('barcode')) { r = { c: qp('barcode'), nx: [], list: listUrl(), go: 0, ts: now }; jset(RKEY, r); }
     var mark = function (kind) {
@@ -2581,7 +2583,7 @@
     liveSchedule();
   }
   // ---------- Таблицы-списки, формы загрузки, ссылки-вкладки, главная ----------
-  var EMPTYV = /^[\s \-–—]*$/;
+  var EMPTYV = /^[\s \-–—]*$/;
   function lighten(rgb) {
     var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || '');
     if (!m) { return ''; }
@@ -3787,7 +3789,7 @@
     bPal = ib('', 'Цвета товаров'); setIco(bPal, 'brush');
     last = ib('', 'К списку'); setIco(last, 'back', '1.5em'); last.style.display = 'none';
     bHist = ib('', 'История'); setIco(bHist, 'clock'); bHist.style.display = 'none';
-    bPub = ib('', 'Отправить на все хенди'); setIco(bPub, 'upload'); bPub.style.display = mkIsAdmin() ? '' : 'none';
+    bPub = ib('', 'Отправить на все хенди'); setIco(bPub, 'upload'); bPub.style.display = mkIsAdmin() ? 'inline-flex' : 'none';   // v3.134: inline-flex — иконка по центру, как у остальных кнопок
     stats = mk('div', 'font-size:.88em;color:' + P.mu + ';flex:1 1 0;min-width:0;');
     var icons = mk('div', 'display:flex;gap:.4em;margin-left:auto;flex:none;');
     icons.className = 'bz-icons';
@@ -4411,7 +4413,21 @@
     evPush(e);
   }
 
-  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); tmo(function () { try { marksPull(); } catch (e) {} }, 1500); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} }
+  // v3.131: запуск из закладки в Google Chrome (window.__bzBM). Там нет Tampermonkey, и скрипт живёт, пока страница
+  // не перезагрузится целиком. Кнопки WMS с onClick="window.location.href='…'" (Пропустить, Нет в наличии и т.п.)
+  // переводим на переход без перезагрузки — иначе после такой кнопки скрипт пропал бы до следующего нажатия закладки.
+  function bmPatch() {
+    if (!window.__bzBM || !softAllowed()) { return; }
+    var re = /^\s*(?:window\.)?(?:document\.)?location(?:\.href)?\s*=\s*(['"])([^'"]+)\1\s*;?\s*(?:return\s+false\s*;?)?\s*$/i;
+    [].forEach.call(document.querySelectorAll('[onclick]'), function (el) {
+      var m = re.exec(el.getAttribute('onclick') || ''); if (!m) { return; }
+      var u; try { u = new URL(m[2], location.href); } catch (e) { return; }
+      if (u.origin !== location.origin) { return; }
+      el.removeAttribute('onclick'); el.onclick = null;
+      el.addEventListener('click', function (e) { if (e.defaultPrevented) { return; } e.preventDefault(); goTo(u.href, 'push'); });
+    });
+  }
+  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); tmo(function () { try { marksPull(); } catch (e) {} }, 1500); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} try { bmPatch(); } catch (e) {} }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
