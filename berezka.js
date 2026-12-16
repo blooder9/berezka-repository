@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.134
+// @version      3.135
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.134';
+  var VER = '3.135';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1019,8 +1019,11 @@
     GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
     // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
-    // v3.134: у карточек магазинов слева — серая полоса 5px; левые углы карточки прямые, чтобы полоса шла ровно, без закруглений
-    GOA + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{border-left:5px solid #8a8f9a !important;border-top-left-radius:0 !important;border-bottom-left-radius:0 !important}',
+    // v3.135: плитки магазинов — как в 3.133 (полоса 3.134 убрана); фон страницы и цвет карточек магазинов — как в ранней «Старой теме»:
+    // сплошной тёмный фон без свечения, карточка #1b1c21 без рамки и бликов, мягкая тень
+    GO + '[data-bz-pg=order_select]{--bz-bg:#0f1013}',
+    GO + '[data-bz-pg=order_select] body{background:#0f1013 !important}',
+    GO + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{background:#1b1c21 !important;background-image:none !important;border:0 !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important}',
     // 7) «Собрать магазинов» — обычный блок, без оранжевого
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;color:var(--bz-mu) !important}',
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
@@ -2583,7 +2586,7 @@
     liveSchedule();
   }
   // ---------- Таблицы-списки, формы загрузки, ссылки-вкладки, главная ----------
-  var EMPTYV = /^[\s \-–—]*$/;
+  var EMPTYV = /^[\s \-–—]*$/;
   function lighten(rgb) {
     var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || '');
     if (!m) { return ''; }
