@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.137
+// @version      3.138
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.137';
+  var VER = '3.138';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -651,6 +651,11 @@
   function maskUri(inner) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + inner + '</svg>') + '")'; }
   // для настоящих иконок-силуэтов (залитый контур, свой viewBox, экспорт Inkscape/potrace) — без насильной 24x24/обводки
   function maskUriFill(vb, inner) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='" + vb + "'>" + inner + '</svg>') + '")'; }
+  // v3.138: та же иконка, но белой картинкой (не маской) — Firefox на хенди рисует картинки заметно быстрее масок
+  function whiteOf(uri) {
+    var m = /^url\("data:image\/svg\+xml,(.*)"\)$/.exec(uri); if (!m) { return uri; }
+    return 'url("data:image/svg+xml,' + encodeURIComponent(decodeURIComponent(m[1]).replace('<svg ', "<svg fill='#ffffff' ").replace(/fill='(black|#000|#000000)'/g, "fill='#ffffff'")) + '")';
+  }
   var H = 'html[data-bz^=dash] ';
   var CARD = 'border:0 !important;border-radius:25px !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;background-image:none !important';
   css.textContent += [
@@ -986,11 +991,11 @@
     GOA + '[data-bz-pg=order_select] .bz-dtop{align-items:center !important}',
     GOA + '[data-bz-pg=order_select] .bz-badge,' + GOA + '[data-bz-pg=order_select] .bz-mdate{display:none !important}',
     // 4) иконки разделов — из новой темы, белые
-    GOA + '[data-bz-pg=order_select] .bz-types a::before{background:#fff !important}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry::before{--ic:' + ICO_DRY + '}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool::before{--ic:' + ICO_COOL + '}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz::before{--ic:' + ICO_FRZ + '}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-none::before{--ic:' + ICO_TYPE + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a::before{-webkit-mask:none !important;mask:none !important;background:var(--icw) center/contain no-repeat !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry::before{--icw:' + whiteOf(ICO_DRY) + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool::before{--icw:' + whiteOf(ICO_COOL) + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz::before{--icw:' + whiteOf(ICO_FRZ) + '}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-none::before{--icw:' + whiteOf(ICO_TYPE) + '}',
     // 5) заливка разделов по проценту сборки — градиенты новой темы (v3.124: без прозрачности); несобранная часть — стекло
     GOA + '[data-bz-pg=order_select] .bz-types a{color:#fff !important;border:0 !important;box-shadow:none !important}',   // v3.124: без рамки — по краям не остаётся незакрашенной полоски
     GOA + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
@@ -1001,7 +1006,8 @@
     // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
     // v3.137: карточки магазинов рисуются независимо друг от друга (contain), без тяжёлой тени — прокрутка длинного списка легче
-    'html[data-bz^=dash][data-bz-pg=order_select] .bz-docs > .bz-doc{contain:layout paint}',
+    // v3.138: без обрезки по скруглённым углам (overflow:hidden + радиус заставляет Firefox рисовать маску на каждый элемент карточки)
+    'html[data-bz^=dash][data-bz-pg=order_select] .bz-docs > .bz-doc{overflow:visible !important;contain:layout}',
     // v3.135: плитки магазинов — как в 3.133 (полоса 3.134 убрана); фон страницы и цвет карточек магазинов — как в ранней «Старой теме»:
     // сплошной тёмный фон без свечения, карточка #1b1c21 без рамки и бликов, мягкая тень
     GO + '[data-bz-pg=order_select]{--bz-bg:#0f1013}',
