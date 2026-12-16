@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.136
+// @version      3.137
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.136';
+  var VER = '3.137';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1000,11 +1000,13 @@
     GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
     // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
+    // v3.137: карточки магазинов рисуются независимо друг от друга (contain), без тяжёлой тени — прокрутка длинного списка легче
+    'html[data-bz^=dash][data-bz-pg=order_select] .bz-docs > .bz-doc{contain:layout paint}',
     // v3.135: плитки магазинов — как в 3.133 (полоса 3.134 убрана); фон страницы и цвет карточек магазинов — как в ранней «Старой теме»:
     // сплошной тёмный фон без свечения, карточка #1b1c21 без рамки и бликов, мягкая тень
     GO + '[data-bz-pg=order_select]{--bz-bg:#0f1013}',
     GO + '[data-bz-pg=order_select] body{background:#0f1013 !important}',
-    GO + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{background:#1b1c21 !important;background-image:none !important;border:0 !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important}',
+    GO + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc{background:#1b1c21 !important;background-image:none !important;border:0 !important;box-shadow:none !important}',
     // 7) «Собрать магазинов» — обычный блок, без оранжевого
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;background-image:none !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:var(--bz-mu) !important}',
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
@@ -2514,8 +2516,11 @@
   // ---------- Страница выбора заказа: тихое фоновое обновление «собрано / надо» по разделам каждые 10 с ----------
   var LIVE_MS = 2000, LIVE_PAR = 2, liveTm = 0, liveBusy = false;
   function onShopsPage() { return qp('page') === 'order_select'; }
+  // v3.137: пока список листают (и ещё 1,2 с после), фоновый опрос разделов не идёт — телефон занят отрисовкой прокрутки
+  if (!window.__bzScrollT) { window.__bzScrollT = 1; window.addEventListener('scroll', function () { window.__bzLastScroll = Date.now(); }, { passive: true }); }
   function liveGate() {
     if (document.hidden) { return false; }
+    if (Date.now() - (window.__bzLastScroll || 0) < 1200) { return false; }
     if (document.querySelector('#bz-modal')) { return false; }
     var ae = document.activeElement;
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { return false; }
@@ -2546,7 +2551,13 @@
     var wrap = document.querySelector('.bz-docs');
     if (!wrap) { liveSchedule(); return; }
     var hrefs = [];
-    [].forEach.call(wrap.querySelectorAll('.bz-types a[href]'), function (a) { var h = a.getAttribute('href'); if (!typeDone(h)) { hrefs.push(h); } });
+    // v3.137: опрашиваем только магазины на экране и рядом с ним (±1 экран) — остальные обновятся, когда до них долистают.
+    // Раньше каждые 2 с загружались и разбирались страницы всех разделов всех магазинов — на хенди это тормозило прокрутку.
+    var vh = window.innerHeight || 800;
+    [].forEach.call(wrap.querySelectorAll('.bz-doc'), function (d) {
+      var r = d.getBoundingClientRect(); if (r.bottom < -vh || r.top > vh * 2) { return; }
+      [].forEach.call(d.querySelectorAll('.bz-types a[href]'), function (a) { var h = a.getAttribute('href'); if (!typeDone(h)) { hrefs.push(h); } });
+    });
     if (!hrefs.length) { liveSchedule(); return; }
     // v3.110: разделы опрашиваются параллельно (по LIVE_PAR запросов), каждая кнопка перерисовывается сразу по ответу
     liveBusy = true;
