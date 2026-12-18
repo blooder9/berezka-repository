@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.138
+// @version      3.140
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.138';
+  var VER = '3.140';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -801,6 +801,8 @@
     // серым текстом) прямо над рядом «Уп-вки» — так видна прямая связь между количеством и размером упаковки
     // «Допы» внизу списка Сушняка: свой цвет раздела rgb(64,65,57)
     'table.bz-dopy{margin-top:14px !important}',
+    'table.bz-ts td.bz-ts-h{padding:22px 18px 6px !important;font-size:30px;font-weight:800;color:' + P.tx + ' !important;background:none !important;box-shadow:none !important}',
+    'table.bz-ts td.bz-ts-sh{padding:10px 18px 8px !important;font-size:22px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:' + P.mu + ' !important;background:none !important;box-shadow:none !important}',
     'html body table.bz-dopy tr.bz-r.bz-dop > td{background:rgb(64,65,57) !important;background-image:none !important;cursor:pointer}',
     'html body table.bz-dopy tr.bz-r.bz-dop > td:first-child{box-shadow:inset 7px 0 0 rgb(120,122,108) !important;font-size:34px;font-weight:800;color:' + P.tx + ' !important}',
     'html body table.bz-dopy tr.bz-r.bz-dop.bz-dop-done > td{opacity:.55}',
@@ -1753,6 +1755,159 @@
     var ts = h.querySelector('.bz-ts'); if (ts) { return tx(ts); }
     var m = /\/\s*([^\/]+)$/.exec(tx(h)); return m ? m[1].trim() : '';
   }
+  // ---------- v3.140: «Товары с таблицы» внизу раздела «Сушняк» ----------
+  // Таблица «Заказник всего»: лист «СНЕКИ И РЫБА» (все позиции, кроме 1523–1526) и лист «ЗАКАЗ СКЛАД» (кеги 30 L и 18 L).
+  // Количество берётся из колонки магазина текущей накладной. Показываем только то, что есть на складе WMS
+  // (остаток > 0, тот же запрос offers_rest, что и для колонки остатков). Таблица хранится на устройстве 10 минут,
+  // остатки — 5 минут, поэтому на остальную работу скрипта это почти не влияет.
+  var TS_ID = '1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0', TSK = 'bz-ts-done-v1', TS_AGE = 10 * 60e3;
+  var TS_SRC = [
+    { id: 'sir', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?',
+      want: function (name, code) { return ['1523', '1524', '1525', '1526'].indexOf(code) < 0; } },
+    { id: 'keg', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?',
+      want: function (name) { return /\(\s*(30|18)\s*[lл]\s*\)/i.test(String(name).replace(/\s+/g, ' ')); } }
+  ];
+  function tsOn() { return st.dark && onListPage() && qp('storage_type') === '3'; }
+  function tsUrl(g, vis) { return 'https://docs.google.com/spreadsheets/d/' + TS_ID + (vis ? '/gviz/tq?tqx=out:csv&headers=0&gid=' : '/export?format=csv&gid=') + g; }
+  // видимые строки листа (gviz не отдаёт скрытые): набор кодов и названий
+  function tsVis(t) {
+    var rows = csvParse(t), set = {}; if (!rows.length) { return null; }
+    rows.forEach(function (r) { r.slice(0, 4).forEach(function (x) { var k = dopyKey(x); if (k) { set[k] = 1; (String(x).match(/\d{3,}/g) || []).forEach(function (d) { set[d] = 1; }); } }); });
+    return set;
+  }
+  function tsRows(t, shop, vis, src) {
+    var rows = csvParse(t), hi = -1, h = null; if (!rows.length) { return null; }
+    for (var j = 0; j < Math.min(rows.length, 6); j++) { var hh = rows[j].map(function (x) { return String(x).toUpperCase().replace(/\s+/g, ''); }); if (hh.indexOf('АРТ') >= 0) { hi = j; h = hh; break; } }
+    if (hi < 0) { return null; }
+    var iA = h.indexOf('АРТ'), iN = h.indexOf('НАИМЕНОВАНИЕ'); if (iN < 0) { iN = iA - 1; }
+    // колонки магазинов идут двумя группами — берём последнюю (актуальную), поэтому ищем с конца
+    var iS = -1; for (var k = h.length - 1; k > iA; k--) { if (DOPY_SHOPS[h[k]] && DOPY_SHOPS[h[k]].test(shop)) { iS = k; break; } }
+    if (iS < 0 || iN < 0) { return []; }
+    var out = [], seen = {};
+    for (j = hi + 1; j < rows.length; j++) {
+      var r = rows[j], name = String(r[iN] || '').replace(/\s+/g, ' ').trim();
+      var nums = String(r[iA] || '').match(/\d{3,}/g) || [], code = nums.length === 1 ? nums[0] : '';
+      if (!code || !name || seen[code]) { continue; }
+      if (vis && !vis[code] && !vis[dopyKey(r[iN])]) { continue; }
+      if (!src.want(name, code)) { continue; }
+      var raw = String(r[iS] || '').trim(), qm = /\d+(?:[.,]\d+)?/.exec(raw), q = qm ? parseFloat(qm[0].replace(',', '.')) : 0;
+      if (!(q > 0)) { continue; }
+      seen[code] = 1;
+      out.push({ code: code, name: name, qty: Math.round(q * 1000) / 1000, raw: raw });
+    }
+    return out;
+  }
+  function tsNum(v) { var m = /-?\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v).replace(/\s/g, '')); return m ? parseFloat(m[0].replace(',', '.')) : null; }
+  // остатки на складе для кодов: свежие (до 5 мин) берём из кэша, остальные — одним запросом
+  function tsStock(codes, cb) {
+    var now = Date.now(), need = codes.filter(function (c, i) { return codes.indexOf(c) === i && !(REST.hasOwnProperty(c) && now - (RESTT[c] || 0) < 5 * 60e3); });
+    if (!need.length) { cb(); return; }
+    var left = need.length, one = function () { if (--left === 0) { cb(); } };
+    need.forEach(function (c) { (restWaiters[c] = restWaiters[c] || []).push(one); });
+    fetchRest(need, -1);
+  }
+  function tsDone() {
+    var d = jget(TSK) || {}, now = Date.now(), ch = false;
+    Object.keys(d).forEach(function (k) { if (!d[k] || now - (d[k].t || 0) > 4 * 864e5) { delete d[k]; ch = true; } });
+    if (ch) { jset(TSK, d); }
+    return d;
+  }
+  function tsStart() {
+    if (!tsOn()) { return; }
+    var shop = dopyShop(); if (!shop) { return; }
+    var doc = qp('doc_id'), S = {}, rt = 0;
+    var redraw = function () {
+      if (!tsOn() || qp('doc_id') !== doc) { return; }
+      if (TS_SRC.some(function (src) { return S[src.id].csv === undefined || S[src.id].vis === undefined; })) { return; }
+      clearTimeout(rt);
+      rt = tmo(function () {
+        var groups = TS_SRC.map(function (src) { var s = S[src.id]; return { src: src, items: s.csv ? (tsRows(s.csv, shop, s.vis ? tsVis(s.vis) : null, src) || []) : [] }; });
+        var codes = []; groups.forEach(function (g) { g.items.forEach(function (it) { codes.push(it.code); }); });
+        if (!codes.length) { tsRender([], doc); return; }
+        tsStock(codes, function () { if (tsOn() && qp('doc_id') === doc) { tsRender(groups, doc); } });
+      }, 60);
+    };
+    TS_SRC.forEach(function (src) { S[src.id] = {}; });   // сначала у всех источников, т.к. сохранённая копия отдаётся сразу
+    TS_SRC.forEach(function (src) {
+      gsLoad(tsUrl(src.gid), 'bz-gs-ts-' + src.id, TS_AGE, function (t) { if (t !== null || S[src.id].csv === undefined) { S[src.id].csv = t; } redraw(); });
+      gsLoad(tsUrl(src.gid, 1), 'bz-gs-tsv-' + src.id, TS_AGE, function (t) { if (t !== null || S[src.id].vis === undefined) { S[src.id].vis = t; } redraw(); });
+    });
+  }
+  function tsRender(groups, doc) {
+    var old = document.querySelector('table.bz-ts'); if (old) { old.remove(); }
+    var inList = {};
+    [].forEach.call(document.querySelectorAll('table.bz-tbl:not(.bz-ts) td'), function (td) { var v = td.textContent.trim(); if (/^\d{3,}$/.test(v)) { inList[v] = 1; } });
+    var done = (tsDone()[doc] || {}).c || {};
+    var show = groups.map(function (g) {
+      return { src: g.src, items: g.items.filter(function (it) { var n = tsNum(REST[it.code]); it.rest = n; return n != null && n > 0; }) };
+    }).filter(function (g) { return g.items.length; });
+    if (!show.length) { return; }
+    var tbl = document.createElement('table'); tbl.className = 'bz-tbl bz-dopy bz-ts';
+    var tb = document.createElement('tbody'); tbl.appendChild(tb);
+    var head = function (txt, cls) { var tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 5; td.className = cls; td.textContent = txt; tr.appendChild(td); tb.appendChild(tr); };
+    head('Товары с таблицы', 'bz-ts-h');
+    show.forEach(function (g) {
+      head(g.src.title, 'bz-ts-sh');
+      g.items.forEach(function (it) {
+        var tr = document.createElement('tr'); tr.className = 'bz-r bz-dop';
+        var dq = done.hasOwnProperty(it.code) ? done[it.code] : null, inL = !!inList[it.code];
+        if (dq !== null || inL) { tr.classList.add('bz-dop-done'); }
+        var c = ['', '', '', '', ''].map(function () { var d = document.createElement('td'); tr.appendChild(d); return d; });
+        c[0].textContent = dq !== null || inL ? '✓' : '+';
+        c[1].textContent = it.code; c[1].setAttribute('data-sec', g.src.title);
+        c[2].textContent = it.name + ' · склад ' + REST[it.code] + (inL ? ' · уже в заказе' : dq !== null ? ' · внесено' : '');
+        c[3].textContent = it.raw || String(it.qty);
+        c[4].textContent = dq !== null ? String(dq) : '0';
+        tr.addEventListener('click', function () { tsAsk(it, g.src, doc, dq !== null || inL); });
+        tb.appendChild(tr);
+      });
+    });
+    var main = document.querySelector('table.bz-tbl:not(.bz-dopy)');
+    var addIn = document.querySelector('input[name=action][value=add_new_offer]'), addF = addIn && addIn.form;
+    if (main && main.parentNode) { main.parentNode.insertBefore(tbl, main.nextSibling); }
+    else if (addF && addF.parentNode) { addF.parentNode.insertBefore(tbl, addF); }
+  }
+  // карточка позиции из таблицы: «Собрать» → вопрос про единицы → при «Да» товар вносится в накладную
+  function tsAsk(it, src, doc, already) {
+    var old = document.getElementById('bz-dopy-ask'); if (old) { old.remove(); }
+    var w = document.createElement('div'); w.id = 'bz-dopy-ask';
+    var p = document.createElement('div'); p.className = 'bz-da-t';
+    var d = document.createElement('div'); d.className = 'bz-da-i';
+    var b1 = document.createElement('b'); b1.textContent = it.code; d.appendChild(b1);
+    d.appendChild(document.createTextNode(' ' + it.name + ' — '));
+    var b2 = document.createElement('b'); b2.textContent = it.raw || String(it.qty); d.appendChild(b2);
+    d.appendChild(document.createTextNode(' · на складе ' + REST[it.code]));
+    var row = document.createElement('div'); row.className = 'bz-da-b';
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'bz bz-da-no';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'bz bz-da-ok';
+    row.appendChild(no); row.appendChild(ok); row.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+    var step = 1;
+    var paint = function () {
+      if (step === 1) { p.textContent = already ? 'Уже в заказе. Внести ещё раз?' : src.title; no.textContent = 'Отмена'; ok.textContent = 'Собрать'; }
+      else { p.textContent = src.ask; no.textContent = 'Нет'; ok.textContent = 'Да'; }
+    };
+    paint();
+    w.appendChild(p); w.appendChild(d); w.appendChild(row);
+    document.body.appendChild(w);
+    no.addEventListener('click', function () { w.remove(); });
+    ok.addEventListener('click', function () {
+      if (ok.disabled) { return; }
+      if (step === 1) { step = 2; paint(); return; }
+      ok.disabled = true; no.disabled = true; ok.textContent = 'Вношу…';
+      var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(it.qty)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
+      fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+        if (!r.ok) { throw 0; }
+        var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
+        e.t = Date.now(); e.c[it.code] = it.qty; jset(TSK, all);
+        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
+        w.remove();
+        goTo(location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3', 'replace');
+      }).catch(function () {
+        p.textContent = 'Не получилось внести — проверьте связь и попробуйте ещё раз';
+        ok.disabled = false; no.disabled = false; ok.textContent = 'Да';
+      });
+    });
+  }
   // «Без типа»: под кнопкой «+ Добавить товар» — кнопка «Допы», открывает таблицу «Заказник всего»
   var DOPY_SHEET = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/edit?usp=sharing';
   function dopyLink() {
@@ -2266,8 +2421,26 @@
     if (!onListPage() || !us.length) { return null; }
     var key = qp('doc_id') + '|' + (qp('storage_type') || '0');
     var r = progFromIds(key, us.map(function (u) { return { id: u.row.id, have: u.have, proc: !!PROC[u.row.id] }; }));
-    return { tot: r.tot, got: r.got, short: us.filter(function (u) { return u.short; }).length };
+    var sh = us.filter(function (u) { return u.short; }).length;
+    // v3.139: недобор тоже кладём в общий прогресс — его забирает дашборд
+    try { var dn = jget(DONEK) || {}; if (dn[key]) { dn[key].sh = sh; jset(DONEK, dn); } } catch (e) {}
+    return { tot: r.tot, got: r.got, short: sh };
   }
+  // v3.139: прогресс сборки по разделам (позиций / собрано / недобор), посчитанный на хенди, — на сервер для дашборда.
+  // Хенди видит и уже собранные позиции, которые WMS убирает из списка, поэтому его цифры точнее, чем у дашборда.
+  function progPush() {
+    try {
+      var tok = getToken(); if (!tok || !window.fetch) { return; }
+      var dn = jget(DONEK) || {}, last = +(localStorage.getItem('bz-prog-push') || 0), out = {}, n = 0, mx = last;
+      Object.keys(dn).forEach(function (k) { var e = dn[k]; if (e && e.ts > last && e.tot != null) { out[k] = { tot: e.tot, got: e.got, sh: e.sh == null ? null : e.sh, ts: e.ts }; n++; if (e.ts > mx) { mx = e.ts; } } });
+      if (!n) { return; }
+      fetch(AUTH_URL + 'prog', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: tok, p: out }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.ok) { localStorage.setItem('bz-prog-push', String(mx)); } })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  function progLoop() { if (dead()) { return; } progPush(); tmo(progLoop, 20e3); }
   // Список без единой позиции = всё собрано: вид получает COMPLETED на странице выбора заказа.
   function markEmpty() {
     try {
@@ -2584,7 +2757,7 @@
     liveSchedule();
   }
   // ---------- Таблицы-списки, формы загрузки, ссылки-вкладки, главная ----------
-  var EMPTYV = /^[\s \-–—]*$/;
+  var EMPTYV = /^[\s \-–—]*$/;
   function lighten(rgb) {
     var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || '');
     if (!m) { return ''; }
@@ -3896,6 +4069,8 @@
     // v3.124: «Допы» временно выключены целиком (кнопка, таблица и запросы к Google-таблице) — вернёмся к ним позже
     // v3.125: кнопка «Допы» в «Без типа» — снова есть (ссылка на таблицу); таблица «Допы» в Сушняке пока выключена
     if (st.dark) { try { dopyLink(); } catch (e) {} }
+    // v3.140: «Товары с таблицы» внизу «Сушняка»
+    if (st.dark) { try { tsStart(); } catch (e) {} }
     // v3.120: без приближения при вводе — и в режиме «☾ выключен» (вид сайта не меняется, только масштаб не прыгает)
     try { noZoom(); } catch (e) {}
     try { liveStart(); } catch (e) {}
@@ -4428,7 +4603,7 @@
       el.addEventListener('click', function (e) { if (e.defaultPrevented) { return; } e.preventDefault(); goTo(u.href, 'push'); });
     });
   }
-  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); tmo(function () { try { marksPull(); } catch (e) {} }, 1500); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} try { bmPatch(); } catch (e) {} }
+  function start() { try { evCapture(); } catch (e) {} tmo(function () { try { marksSync(); } catch (e) {} }, 4000); tmo(function () { try { marksPull(); } catch (e) {} }, 1500); tmo(progLoop, 3000); try { build(); } finally { unhold(); } try { noZoom(); } catch (e) {} try { bmPatch(); } catch (e) {} }
 
   // ---------- Проверка доступа (код хранится на устройстве, сверяется с сервером) ----------
   var AUTH_URL = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/';
