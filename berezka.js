@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.141
+// @version      3.142
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '3.141';
+  var VER = '3.142';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -801,6 +801,25 @@
     // серым текстом) прямо над рядом «Уп-вки» — так видна прямая связь между количеством и размером упаковки
     // «Допы» внизу списка Сушняка: свой цвет раздела rgb(64,65,57)
     'table.bz-dopy{margin-top:14px !important}',
+    'html.bz-tc-open,html.bz-tc-open body{overflow:hidden !important}',
+    '#bz-tscard{position:fixed;inset:0;z-index:2147483647;overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:28px 32px calc(40px + env(safe-area-inset-bottom,0px));background:' + P.bg + ';color:' + P.tx + ';font-size:28px;line-height:1.3}',
+    '#bz-tscard .bz-tc-top{display:flex;margin:0 0 26px}',
+    '#bz-tscard .bz-tc-back{width:110px;height:96px;border-radius:26px;border:0;background:' + P.s2 + ';color:' + P.tx + ';display:grid;place-items:center}',
+    '#bz-tscard .bz-tc-shop{font-size:56px;font-weight:800;line-height:1.1}',
+    '#bz-tscard .bz-tc-sub{margin:8px 0 14px;color:' + P.mu + '}#bz-tscard .bz-tc-sub b{color:' + P.tx + ';font-family:ui-monospace,monospace}',
+    '#bz-tscard .bz-tc-chip{display:inline-block;padding:10px 24px;border-radius:999px;background:' + P.s2 + ';font-size:24px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:26px}',
+    '#bz-tscard .bz-tc-img{display:flex;justify-content:center;margin:0 0 22px}#bz-tscard .bz-tc-img img{max-width:100%;max-height:420px;border-radius:22px;background:#fff}',
+    '#bz-tscard .bz-tc-box{padding:28px 22px;border-radius:26px;background:' + P.s1 + ';border:1px solid ' + P.ln3 + ';margin-bottom:22px}',
+    '#bz-tscard .bz-tc-nm{font-size:38px;font-weight:800;text-align:center;margin:0 0 20px}',
+    '#bz-tscard .bz-tc-kvs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center}',
+    '#bz-tscard .bz-tc-kv .k{display:block;font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + P.mu + '}',
+    '#bz-tscard .bz-tc-kv .v{display:block;font-size:36px;font-weight:800;margin-top:4px}',
+    '#bz-tscard .bz-tc-note{margin-top:18px;text-align:center;color:' + P.mu + ';font-size:24px}',
+    '#bz-tscard .bz-tc-row{display:flex;align-items:center;gap:18px;padding:18px;border-radius:26px;background:' + P.s1 + ';border:1px solid ' + P.ln3 + '}',
+    '#bz-tscard .bz-tc-l{font-weight:800;white-space:nowrap}',
+    '#bz-tscard .bz-tc-in{width:180px;height:100px;border-radius:22px;border:0;background:' + P.s2 + ';color:' + P.tx + ';font:inherit;font-size:40px;font-weight:800;text-align:center}',
+    '#bz-tscard .bz-tc-go{flex:1;height:100px;border-radius:24px;border:0;background:' + GRAD + ';color:' + P.fg + ';font:inherit;font-size:36px;font-weight:800}',
+    '#bz-tscard .bz-tc-msg{min-height:30px;margin-top:12px;color:' + P.err + ';text-align:center}',
     'table.bz-ts td.bz-ts-h{padding:22px 18px 6px !important;font-size:30px;font-weight:800;color:' + P.tx + ' !important;background:none !important;box-shadow:none !important}',
     'table.bz-ts td.bz-ts-sh{padding:10px 18px 8px !important;font-size:22px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:' + P.mu + ' !important;background:none !important;box-shadow:none !important}',
     'html body table.bz-dopy tr.bz-r.bz-dop > td{background:rgb(64,65,57) !important;background-image:none !important;cursor:pointer}',
@@ -809,7 +828,7 @@
     'html body table.bz-dopy tr.bz-r.bz-dop.bz-dop-na > td{opacity:.45}',
     'html body table.bz-dopy tr.bz-r.bz-dop.bz-dop-skip > td{opacity:.4}',
     'table.bz-dopy td.bz-dop-msg{padding:14px 18px !important;font-size:24px;font-weight:600;color:' + P.mu + ' !important}',
-    '#bz-dopy-ask{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483646;box-sizing:border-box;padding:26px 26px 22px;border-radius:28px;background:' + P.s2 + ';border:1px solid ' + P.ln3 + ';box-shadow:0 20px 60px rgba(0,0,0,.55);color:' + P.tx + ';font-size:28px;line-height:1.35}',
+    '#bz-dopy-ask{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483647;box-sizing:border-box;padding:26px 26px 22px;border-radius:28px;background:' + P.s2 + ';border:1px solid ' + P.ln3 + ';box-shadow:0 20px 60px rgba(0,0,0,.55);color:' + P.tx + ';font-size:28px;line-height:1.35}',
     '#bz-dopy-ask .bz-da-t{font-size:30px;font-weight:800;margin:0 0 10px}',
     '#bz-dopy-ask .bz-da-i{color:' + P.t2 + ';margin:0 0 20px}',
     '#bz-dopy-ask .bz-da-i b{color:' + P.tx + '}',
@@ -1794,11 +1813,10 @@
       var raw = String(r[iS] || '').trim(), qm = /\d+(?:[.,]\d+)?/.exec(raw), q = qm ? parseFloat(qm[0].replace(',', '.')) : 0;
       if (!(q > 0)) { continue; }
       seen[code] = 1;
-      // v3.141: кеги вносятся в литрах — заказанные штуки × объём из названия: «(30L)» × 2 шт. = 60
+      // кеги: в списке — штуки из таблицы; при «Собрать» вносится в литрах: штуки × объём из названия («(30L)» × 2 = 60)
       var lm = src.liters ? /\(\s*(\d+(?:[.,]\d+)?)\s*[lл]\s*\)/i.exec(name) : null, per = lm ? parseFloat(lm[1].replace(',', '.')) : 0;
       if (src.liters && !(per > 0)) { continue; }
-      var tot = per ? q * per : q;
-      out.push({ code: code, name: name, qty: Math.round(tot * 1000) / 1000, raw: per ? q + ' × ' + per + ' л = ' + Math.round(tot * 1000) / 1000 + ' л' : raw, pcs: per ? q : null });
+      out.push({ code: code, name: name, qty: Math.round(q * 1000) / 1000, raw: raw, per: per || 0 });
     }
     return out;
   }
@@ -1860,10 +1878,10 @@
         var c = ['', '', '', '', ''].map(function () { var d = document.createElement('td'); tr.appendChild(d); return d; });
         c[0].textContent = dq !== null || inL ? '✓' : '+';
         c[1].textContent = it.code; c[1].setAttribute('data-sec', g.src.title);
-        c[2].textContent = it.name + (it.pcs ? ' · ' + it.raw : it.raw && it.raw !== String(it.qty) ? ' · ' + it.raw : '') + ' · склад ' + REST[it.code] + (inL ? ' · уже в заказе' : dq !== null ? ' · внесено' : '');
+        c[2].textContent = it.name + (!it.per && it.raw && it.raw !== String(it.qty) ? ' · ' + it.raw : '') + ' · склад ' + REST[it.code] + (inL ? ' · уже в заказе' : dq !== null ? ' · внесено' : '');
         c[3].textContent = String(it.qty);
         c[4].textContent = dq !== null ? String(dq) : '0';
-        tr.addEventListener('click', function () { tsAsk(it, g.src, doc, dq !== null || inL); });
+        tr.addEventListener('click', function () { tsCard(it, g.src, doc, dq !== null || inL); });
         tb.appendChild(tr);
       });
     });
@@ -1872,52 +1890,79 @@
     if (main && main.parentNode) { main.parentNode.insertBefore(tbl, main.nextSibling); }
     else if (addF && addF.parentNode) { addF.parentNode.insertBefore(tbl, addF); }
   }
-  // карточка позиции из таблицы: «Собрать» → вопрос про единицы → при «Да» товар вносится в накладную
-  function tsAsk(it, src, doc, already) {
+  // v3.142: позиция из таблицы открывается карточкой, как обычный товар; в накладную — только по «Собрать»
+  function tsCard(it, src, doc, already) {
+    var old = document.getElementById('bz-tscard'); if (old) { old.remove(); }
+    var w = document.createElement('div'); w.id = 'bz-tscard'; w.setAttribute('role', 'dialog');
+    var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (txt != null) { e.textContent = txt; } return e; };
+    var top = el('div', 'bz-tc-top'), back = el('button', 'bz bz-tc-back'); back.type = 'button'; back.setAttribute('aria-label', 'Назад');
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>';
+    top.appendChild(back); w.appendChild(top);
+    w.appendChild(el('div', 'bz-tc-shop', dopyShop() || ''));
+    var sub = el('div', 'bz-tc-sub', 'Сборка заказа № '); sub.appendChild(el('b', '', doc)); w.appendChild(sub);
+    w.appendChild(el('div', 'bz-tc-chip', 'Сушняк · ' + src.title));
+    var img = el('div', 'bz-tc-img'); w.appendChild(img);
+    imgResolve(String(it.code).replace(/\D/g, ''), null, function (u) { if (u && img.isConnected) { var im = new Image(); im.alt = ''; im.src = u; img.appendChild(im); } else { img.style.display = 'none'; } });
+    var box = el('div', 'bz-tc-box'); box.appendChild(el('div', 'bz-tc-nm', it.name));
+    var kvs = el('div', 'bz-tc-kvs');
+    var kv = function (k, v) { var d = el('div', 'bz-tc-kv'); d.appendChild(el('span', 'k', k)); d.appendChild(el('span', 'v', v)); kvs.appendChild(d); return d; };
+    kv('Артикул', it.code); kv('Надо', String(it.qty) + (it.per ? ' шт.' : '')); kv('Остаток', String(REST[it.code] == null ? '—' : REST[it.code]));
+    var kIn = kv('В накладную', '');
+    box.appendChild(kvs);
+    if (already) { box.appendChild(el('div', 'bz-tc-note', 'Уже в заказе — при «Собрать» будет внесено ещё раз')); }
+    w.appendChild(box);
+    var row = el('div', 'bz-tc-row'); row.appendChild(el('span', 'bz-tc-l', 'Кол-во:'));
+    var inp = el('input', 'bz bz-tc-in'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = String(it.qty);
+    var go = el('button', 'bz bz-tc-go', 'Собрать'); go.type = 'button';
+    row.appendChild(inp); row.appendChild(go); w.appendChild(row);
+    var msg = el('div', 'bz-tc-msg'); w.appendChild(msg);
+    var cnt = function () { var q = tsNum(inp.value); if (!(q > 0)) { return 0; } return Math.round((it.per ? q * it.per : q) * 1000) / 1000; };
+    var upd = function () { var c = cnt(); kIn.querySelector('.v').textContent = c ? (it.per ? c + ' л' : String(c)) : '—'; };
+    inp.addEventListener('input', upd); upd();
+    var close = function () { if (w.isConnected) { w.remove(); } document.documentElement.classList.remove('bz-tc-open'); };
+    // системная «Назад» закрывает карточку, а не уводит со страницы
+    try { history.pushState({ bz: 1, bzTs: it.code }, '', location.href); } catch (e) {}
+    var onPop = function () { window.removeEventListener('popstate', onPop); close(); };
+    window.addEventListener('popstate', onPop);
+    back.addEventListener('click', function () { try { history.back(); } catch (e) { close(); } });
+    go.addEventListener('click', function () {
+      var c = cnt(); if (!c) { msg.textContent = 'Укажите количество'; inp.focus(); return; }
+      msg.textContent = '';
+      tsAsk(it, src, doc, c, function () { window.removeEventListener('popstate', onPop); close(); });
+    });
+    document.body.appendChild(w); document.documentElement.classList.add('bz-tc-open');
+    try { w.scrollTop = 0; } catch (e) {}
+  }
+  // «Собрать» в карточке: вопрос про единицы → при «Да» товар вносится в накладную (count — уже в нужных единицах)
+  function tsAsk(it, src, doc, count, onDone) {
     var old = document.getElementById('bz-dopy-ask'); if (old) { old.remove(); }
     var w = document.createElement('div'); w.id = 'bz-dopy-ask';
-    var p = document.createElement('div'); p.className = 'bz-da-t';
+    var p = document.createElement('div'); p.className = 'bz-da-t'; p.textContent = src.ask;
     var d = document.createElement('div'); d.className = 'bz-da-i';
     var b1 = document.createElement('b'); b1.textContent = it.code; d.appendChild(b1);
     d.appendChild(document.createTextNode(' ' + it.name + ' — '));
-    var b2 = document.createElement('b'); b2.textContent = it.pcs ? it.raw : (it.raw || String(it.qty)); d.appendChild(b2);
-    d.appendChild(document.createTextNode(' · на складе ' + REST[it.code]));
+    var b2 = document.createElement('b'); b2.textContent = it.per ? count + ' л' : String(count); d.appendChild(b2);
     var row = document.createElement('div'); row.className = 'bz-da-b';
-    var no = document.createElement('button'); no.type = 'button'; no.className = 'bz bz-da-no';
-    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'bz bz-da-ok';
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'bz bz-da-no'; no.textContent = 'Нет';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'bz bz-da-ok'; ok.textContent = 'Да';
     row.appendChild(no); row.appendChild(ok); row.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
-    var step = 1;
-    var paint = function () {
-      if (step === 1) { p.textContent = already ? 'Уже в заказе. Внести ещё раз?' : src.title; no.textContent = 'Отмена'; ok.textContent = 'Собрать'; }
-      else { p.textContent = src.ask; no.textContent = 'Нет'; ok.textContent = 'Да'; }
-    };
-    paint();
     w.appendChild(p); w.appendChild(d); w.appendChild(row);
     document.body.appendChild(w);
     no.addEventListener('click', function () { w.remove(); });
     ok.addEventListener('click', function () {
       if (ok.disabled) { return; }
-      if (step === 1) { step = 2; paint(); return; }
       ok.disabled = true; no.disabled = true; ok.textContent = 'Вношу…';
-      var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(it.qty)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
+      var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(count)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
       fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
         if (!r.ok) { throw 0; }
-        return r.text();
-      }).then(function (html) {
         var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
-        e.t = Date.now(); e.c[it.code] = it.qty; jset(TSK, all);
-        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
-        w.remove();
-        // v3.141: после внесения сразу открываем карточку этого товара, как у остальных позиций
-        var card = '';
-        try {
-          var dd = new DOMParser().parseFromString(String(html || ''), 'text/html'), tr = dd.getElementById(it.code);
-          var a = tr && tr.querySelector('a[href*="barcode="]');
-          if (!a) { a = [].filter.call(dd.querySelectorAll('a[href*="barcode="]'), function (x) { return new URL(x.getAttribute('href'), location.href).searchParams.get('barcode') === it.code; })[0]; }
-          if (a) { card = new URL(a.getAttribute('href'), location.href).href; }
-        } catch (x) {}
+        e.t = Date.now(); e.c[it.code] = count; jset(TSK, all);
+        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: count, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
+        w.remove(); if (onDone) { onDone(); }
         var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
-        if (card) { history.replaceState(history.state, '', list); goTo(card, 'push'); } else { goTo(list, 'replace'); }
+        // убираем запись карточки из истории, затем обновляем список
+        if (history.state && history.state.bzTs) { try { history.back(); } catch (x) {} tmo(function () { goTo(list, 'replace'); }, 120); }
+        else { goTo(list, 'replace'); }
       }).catch(function () {
         p.textContent = 'Не получилось внести — проверьте связь и попробуйте ещё раз';
         ok.disabled = false; no.disabled = false; ok.textContent = 'Да';
