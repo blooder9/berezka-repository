@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.4
+// @version      4.6
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.4';
+  var VER = '4.6';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1915,12 +1915,14 @@
   // остатки — 5 минут, поэтому на остальную работу скрипта это почти не влияет.
   var TS_ID = '1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0', TSK = 'bz-ts-done-v1', TS_AGE = 10 * 60e3;
   var TS_SRC = [
-    { id: 'sir', st: '3', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?',
+    { id: 'sir', st: '3', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?', clear: true,
       want: function (name, code) { return ['1523', '1524', '1525', '1526'].indexOf(code) < 0; } },
     { id: 'keg', st: '3', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?', liters: true, clear: true,
       want: function (name) { return /\(\s*(30|18)\s*[lл]\s*\)/i.test(String(name).replace(/\s+/g, ' ')); } },
     // v4.4: «Выпечка» внизу раздела «Заморозка» — лист «ВЫПЕЧКА(старая)»; без вопроса про единицы, после внесения количество стирается из таблицы
+    // v4.6: skipRows — номера строк листа (как слева в Google Таблице), которые не считываем. Список можно менять.
     { id: 'bake', st: '1', title: 'Выпечка', gid: '1747340795', ask: null, clear: true,
+      skipRows: [2, 3, 4, 9, 16, 17, 18, 22, 25, 26],
       want: function () { return true; } }
   ];
   var TS_STN = { '3': 'Сушняк', '2': 'Охлажденка', '1': 'Заморозка', '0': 'Без типа' };
@@ -1943,6 +1945,7 @@
     if (iS < 0 || iN < 0) { return []; }
     var out = [], seen = {};
     for (j = hi + 1; j < rows.length; j++) {
+      if (src.skipRows && src.skipRows.indexOf(j + 1) >= 0) { continue; }   // строка j+1 листа исключена
       var r = rows[j], name = String(r[iN] || '').replace(/\s+/g, ' ').trim();
       var nums = String(r[iA] || '').match(/\d{3,}/g) || [], code = nums.length === 1 ? nums[0] : '';
       if (!code || !name || seen[code]) { continue; }
