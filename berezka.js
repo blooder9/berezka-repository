@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.1
+// @version      4.3
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.1';
+  var VER = '4.3';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1047,6 +1047,91 @@
     OP + 'table.bz-scanbox input[type=submit]{background:' + P.s2 + ' !important;color:' + P.tx + ' !important;border:2px solid ' + P.ln3 + ' !important;box-shadow:none !important}',
     OP + 'table.bz-addbox input[type=submit]{background:' + P.s2 + ' !important;color:' + P.tx + ' !important;border:2px solid ' + P.ln3 + ' !important;box-shadow:none !important}'
   ].join('');
+  // ---------- v4.3: приёмка — список накладной ----------
+  var OA = 'html[data-bz^=dash][data-bz-pg=acceptance] ';
+  css.textContent += [
+    OA + '.bz-acc-hid{display:none !important}',
+    OA + '.bz-acc,' + OA + '.bz-acc *,' + OA + 'h1.bz-acc-h1,' + OA + 'h1.bz-acc-h1 *,' + OA + 'input.bz-acc-close{font-family:"Segoe UI",Roboto,system-ui,Arial,sans-serif !important}',
+    OA + 'body{background:' + P.bg + ' !important}',
+    OA + 'h1.bz-acc-h1{display:flex !important;flex-direction:column;align-items:center;gap:6px;margin:18px 0 18px !important;color:' + P.tx + ' !important}',
+    OA + 'h1.bz-acc-h1 .k{font-size:26px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:' + P.mu + '}',
+    OA + 'h1.bz-acc-h1 .n{font-size:52px;font-weight:800;font-variant-numeric:tabular-nums;font-family:"Segoe UI",Roboto,system-ui,sans-serif}',
+    OA + 'h1.bz-acc-h1 .r{padding:6px 18px;border-radius:999px;background:' + P.s2 + ';font-size:26px;font-weight:700;color:' + P.tx + '}',
+    OA + '.bz-acc{display:block;text-align:left;margin:0 0 26px;color:' + P.tx + ';font-family:"Segoe UI",Roboto,system-ui,Arial,sans-serif}',
+    OA + '.bz-acc-sum{padding:22px 24px;border-radius:30px;background:' + P.s1 + ';border:1px solid ' + P.line + '}',
+    OA + '.bz-acc-top{display:flex;align-items:baseline;gap:16px;margin-bottom:14px}',
+    OA + '.bz-acc-top .k{font-size:24px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:' + P.mu + '}',
+    OA + '.bz-acc-top .v{font-size:58px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}',
+    OA + '.bz-acc-top .u{margin-left:auto;font-size:28px;font-weight:600;color:' + P.mu + ';font-variant-numeric:tabular-nums}',
+    OA + '.bz-acc-bar{display:flex;gap:4px;height:16px;border-radius:999px;overflow:hidden;background:' + P.trk + '}',
+    OA + '.bz-acc-bar i{display:block;min-width:6px}',
+    OA + '.bz-acc-bar i.ok,' + OA + '.bz-acc-c.ok b{background:#17a34a}',
+    OA + '.bz-acc-bar i.part,' + OA + '.bz-acc-c.part b{background:#4f74ff}',
+    OA + '.bz-acc-bar i.extra,' + OA + '.bz-acc-c.extra b{background:#0f766e}',
+    OA + '.bz-acc-bar i.no,' + OA + '.bz-acc-c.no b{background:#d93a3a}',
+    OA + '.bz-acc-f{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 12px}',
+    OA + '.bz-acc-c{display:inline-flex !important;align-items:center;gap:12px;min-height:76px;padding:0 14px 0 22px !important;border-radius:999px !important;background:' + P.s1 + ' !important;border:1px solid ' + P.line + ' !important;color:' + P.tx + ' !important;font-size:28px !important;font-weight:700 !important;box-shadow:none !important}',
+    OA + '.bz-acc-c b{min-width:52px;padding:4px 12px;border-radius:999px;background:' + P.s2 + ';color:#fff;text-align:center;font-variant-numeric:tabular-nums}',
+    OA + '.bz-acc-c.all b{color:' + P.tx + '}',
+    OA + '.bz-acc-c[aria-pressed=true]{background:' + P.tx + ' !important;color:' + P.bg + ' !important;border-color:transparent !important}',
+    OA + '.bz-acc-q{display:block;width:100%;height:88px;margin:0 0 14px;padding:0 26px;border-radius:24px;border:1px solid ' + P.line + ';background:' + P.s1 + ';color:' + P.tx + ';font-size:30px;font-family:inherit}',
+    OA + '.bz-acc-list{display:flex;flex-direction:column;gap:10px}',
+    OA + '.bz-acc-r{display:flex;align-items:center;gap:18px;padding:18px 22px 18px 26px;border-radius:24px;background:' + P.s1 + ';border:1px solid ' + P.line + ';color:' + P.tx + ' !important;text-decoration:none !important;box-shadow:inset 8px 0 0 var(--acc-c)}',
+    OA + '.bz-acc-r.no{--acc-c:#d93a3a}' + OA + '.bz-acc-r.ok{--acc-c:#17a34a;opacity:.72}' + OA + '.bz-acc-r.part{--acc-c:#4f74ff}' + OA + '.bz-acc-r.extra{--acc-c:#0f766e}',
+    OA + '.bz-acc-r:active{filter:brightness(1.15)}',
+    OA + '.bz-acc-r .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}',
+    OA + '.bz-acc-r .c{font-size:26px;font-weight:800;color:' + P.mu + ';font-variant-numeric:tabular-nums}',
+    OA + '.bz-acc-r .nm{font-size:30px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}',
+    OA + '.bz-acc-r .m{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}',
+    OA + '.bz-acc-r .m span{padding:3px 12px;border-radius:999px;background:' + P.s2 + ';font-size:22px;font-weight:700;color:' + P.mu + '}',
+    OA + '.bz-acc-r .m .ex.warn{background:#7a4a0c;color:#ffe2b0}' + OA + '.bz-acc-r .m .ex.bad{background:#7f1d1d;color:#ffd6d6}',
+    OA + '.bz-acc-r .m .pl.ok{background:#14532d;color:#c9f7d8}',
+    OA + '.bz-acc-r .q{flex:none;text-align:right;font-variant-numeric:tabular-nums;line-height:1.05}',
+    OA + '.bz-acc-r .q b{display:block;font-size:46px;font-weight:800}',
+    OA + '.bz-acc-r .q span{font-size:24px;font-weight:700;color:' + P.mu + '}',
+    OA + '.bz-acc-r.no .q b{color:#ef5b5b}' + OA + '.bz-acc-r.part .q b{color:#7d97ff}' + OA + '.bz-acc-r.ok .q b{color:#2fbf66}' + OA + '.bz-acc-r.extra .q b{color:#2bb3a6}',
+    OA + '.bz-acc-empty{padding:30px;text-align:center;font-size:28px;color:' + P.mu + '}',
+    OA + 'input.bz-acc-close{width:100% !important;min-height:110px !important;margin-top:10px !important;border-radius:26px !important;border:2px solid #d93a3a !important;background:transparent !important;color:#ef5b5b !important;font-size:34px !important;font-weight:800 !important;box-shadow:none !important}'
+  ].join('');
+  // ---------- v4.2: «Информация о товаре» ----------
+  var OI = 'html[data-bz^=dash][data-bz-pg=order_info] ';
+  css.textContent += [
+    OI + '.bz-info-hid{display:none !important}',
+    OI + 'body{background:' + P.bg + ' !important}',
+    OI + 'h1.bz-info-h1{font-size:30px !important;font-weight:700 !important;letter-spacing:.06em !important;text-transform:uppercase !important;color:' + P.mu + ' !important;margin:18px 0 18px !important}',
+    OI + '#msg{background:' + P.s1 + ' !important;border:1px solid ' + P.line + ' !important;border-radius:22px !important;color:' + P.tx + ' !important;font-size:30px !important;margin-bottom:14px !important}',
+    OI + '.bz-info{display:block;text-align:left;margin:0 0 26px;color:' + P.tx + ';font-family:"Segoe UI",Roboto,system-ui,Arial,sans-serif}',
+    OI + '.bz-ic{display:flex;gap:24px;align-items:center;padding:22px;border-radius:30px;background:' + P.s1 + ';border:1px solid ' + P.line + '}',
+    OI + '.bz-ic-img{flex:none;width:210px;height:210px;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 1px ' + P.line + ';display:grid;place-items:center;overflow:hidden}',
+    OI + '.bz-ic-img img{max-width:100%;max-height:100%;object-fit:contain}',
+    OI + '.bz-ic-img.bz-ic-noimg{background:' + P.s2 + ';color:' + P.dim2 + '}',
+    OI + '.bz-ic-main{flex:1;min-width:0}',
+    OI + '.bz-ic-nm{font-size:38px;font-weight:800;line-height:1.15;margin:0 0 16px;overflow-wrap:anywhere}',
+    OI + '.bz-ic-chips{display:flex;flex-wrap:wrap;gap:10px}',
+    OI + '.bz-ic-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;background:' + P.s2 + ';color:' + P.tx + ';font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}',
+    OI + '.bz-ic-chip i{font-style:normal;font-weight:600;color:' + P.mu + '}',
+    OI + '.bz-ic-loc::before{content:"";width:12px;height:12px;border-radius:50%;background:' + P.ac + '}',
+    OI + '.bz-ic-tiles{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px;margin:14px 0}',
+    OI + '.bz-ic-t{padding:20px 22px;border-radius:26px;background:' + P.s1 + ';border:1px solid ' + P.line + ';min-width:0}',
+    OI + '.bz-ic-t .k{display:block;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:' + P.mu + '}',
+    OI + '.bz-ic-t .v{display:block;margin-top:6px;font-size:58px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    OI + '.bz-ic-t.dk{background:' + P.dk1 + ';border-color:transparent}',
+    OI + '.bz-ic-t.dk .k{color:' + P.dkmu + '}',
+    OI + '.bz-ic-t.dk .v{color:' + P.dkfg + '}',
+    OI + '.bz-ic-sec{padding:20px 22px 10px;border-radius:30px;background:' + P.s1 + ';border:1px solid ' + P.line + ';margin-top:14px}',
+    OI + '.bz-ic-sh{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:' + P.mu + ';margin:0 0 10px}',
+    OI + '.bz-ic-sh span{padding:2px 14px;border-radius:999px;background:' + P.s2 + ';color:' + P.tx + ';letter-spacing:0;font-variant-numeric:tabular-nums}',
+    OI + '.bz-ic-row{display:grid;grid-template-columns:minmax(0,1fr) 34% 90px;align-items:center;gap:18px;padding:14px 0;border-top:1px solid ' + P.line + ';font-size:30px}',
+    OI + '.bz-ic-row:first-of-type{border-top:0}',
+    OI + '.bz-ic-row .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    OI + '.bz-ic-row .b{height:12px;border-radius:999px;background:' + P.trk + ';overflow:hidden}',
+    OI + '.bz-ic-row .b i{display:block;height:100%;border-radius:inherit;background:' + P.ac + '}',
+    OI + '.bz-ic-row .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}',
+    OI + '.bz-ic-row.z{opacity:.45}',
+    OI + '.bz-ic-sec .bz-ic-chips{padding:4px 0 12px}',
+    OI + '.bz-ic-place{background:' + P.dk1 + ';color:' + P.dkfg + '}',
+    OI + '.bz-ic-empty{padding:10px 0 16px;font-size:28px;color:' + P.mu + '}'
+  ].join('');
   // ---------- Страница терминала (меню разделов) — без оранжевой полосы/подсветки слева у пунктов ----------
   var OT = 'html[data-bz^=dash][data-bz-pg=terminal] ';
   css.textContent += [
@@ -1937,6 +2022,178 @@
     var addIn = document.querySelector('input[name=action][value=add_new_offer]'), addF = addIn && addIn.form;
     if (main && main.parentNode) { main.parentNode.insertBefore(tbl, main.nextSibling); }
     else if (addF && addF.parentNode) { addF.parentNode.insertBefore(tbl, addF); }
+  }
+  // ---------- v4.3: приёмка — список накладной (page=acceptance&doc_id=…) ----------
+  // Цвета строк WMS: красный — не получено, зелёный — получено, синий — получено меньше, тёмно-зелёный — сверх накладной.
+  // Таблицу WMS прячем и показываем свою: сводка, фильтры, поиск, строки со статусом. Ссылки на товары и форма скана — родные.
+  var ACC_ST = { '#a80000': 'no', '#009c00': 'ok', '#587aff': 'part', '#004a00': 'extra' };
+  function accPage() {
+    if (document.querySelector('.bz-acc')) { return; }
+    var tbl = [].filter.call(document.querySelectorAll('table'), function (t) { return /Ожид/.test(t.rows[0] ? t.rows[0].textContent : '') && /Получ/.test(t.rows[0].textContent); })[0];
+    if (!tbl) { return; }
+    var form = document.querySelector('form'), scan = form && form.querySelector('table');
+    if (scan) { scan.classList.add('bz-scanbox'); }
+    var h1 = document.querySelector('h1');
+    var el = function (tag, cls, t) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (t != null) { e.textContent = t; } return e; };
+    var tx = function (n) { return n ? (n.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+    var num = function (s) { var m = /-?\d+(?:[.,]\d+)?/.exec(String(s || '')); return m ? parseFloat(m[0].replace(',', '.')) : 0; };
+    if (h1) {
+      var span = h1.querySelector('span'), route = tx(span), docN = tx(h1).replace(route, '').replace(/^Накладная\s*/i, '').trim();
+      h1.textContent = ''; h1.classList.add('bz-acc-h1');
+      h1.appendChild(el('span', 'k', 'Приёмка · накладная')); h1.appendChild(el('span', 'n', docN));
+      if (route) { h1.appendChild(el('span', 'r', route.replace(/\s*->\s*/, ' → '))); }
+    }
+    var rows = [], now = new Date(), soon = new Date(now.getTime() + 14 * 864e5);
+    [].slice.call(tbl.rows, 1).forEach(function (tr) {
+      var c = tr.cells; if (c.length < 8) { return; }
+      var bg = (c[0].getAttribute('style') || '').match(/#[0-9a-fA-F]{6}/), pbg = (c[7].getAttribute('style') || '').match(/#[0-9a-fA-F]{6}/);
+      var a = c[1].querySelector('a');
+      rows.push({ n: tx(c[0]), code: tx(c[1]), href: a ? a.href : '', name: tx(c[2]), exp: tx(c[3]), unit: tx(c[4]), need: num(tx(c[5])), got: num(tx(c[6])), placed: num(tx(c[7])),
+        st: ACC_ST[(bg ? bg[0] : '').toLowerCase()] || 'no', plOk: pbg ? pbg[0].toLowerCase() !== '#df0000' : false });
+    });
+    var cnt = { all: rows.length, no: 0, part: 0, ok: 0, extra: 0 }, needS = 0, gotS = 0;
+    rows.forEach(function (r) { cnt[r.st]++; needS += r.need; gotS += Math.min(r.got, r.need || r.got); });
+    var box = el('div', 'bz-acc');
+    // сводка
+    var pct = needS ? Math.round(100 * gotS / needS) : 0;
+    var sum = el('div', 'bz-acc-sum'), top = el('div', 'bz-acc-top');
+    top.appendChild(el('span', 'k', 'Принято')); top.appendChild(el('span', 'v', pct + '%'));
+    top.appendChild(el('span', 'u', Math.round(gotS) + ' из ' + Math.round(needS)));
+    sum.appendChild(top);
+    var bar = el('div', 'bz-acc-bar'); [['ok', cnt.ok], ['part', cnt.part], ['extra', cnt.extra], ['no', cnt.no]].forEach(function (x) { if (x[1]) { var i = el('i', x[0]); i.style.flexGrow = x[1]; bar.appendChild(i); } });
+    sum.appendChild(bar); box.appendChild(sum);
+    // фильтры и поиск
+    var F = 'all', Q = '';
+    var LBL = { all: 'Все', no: 'Не получено', part: 'Меньше', ok: 'Получено', extra: 'Сверх' };
+    var chips = el('div', 'bz-acc-f');
+    Object.keys(LBL).forEach(function (k) {
+      if (k !== 'all' && !cnt[k]) { return; }
+      var b = el('button', 'bz bz-acc-c ' + k); b.type = 'button'; b.appendChild(el('span', '', LBL[k])); b.appendChild(el('b', '', String(cnt[k])));
+      b.setAttribute('aria-pressed', String(k === F));
+      b.addEventListener('click', function () { F = k; [].forEach.call(chips.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); apply(); });
+      chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    var q = el('input', 'bz bz-acc-q'); q.type = 'search'; q.placeholder = 'Поиск по коду или названию'; q.setAttribute('aria-label', 'Поиск по коду или названию');
+    var qt = 0; q.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { Q = q.value.trim().toLowerCase(); apply(); }, 150); });
+    box.appendChild(q);
+    // строки
+    var list = el('div', 'bz-acc-list'), empty = el('div', 'bz-acc-empty', 'Ничего не найдено');
+    rows.forEach(function (r) {
+      var row = el(r.href ? 'a' : 'div', 'bz-acc-r ' + r.st); if (r.href) { row.href = r.href; }
+      var L = el('div', 'l'); L.appendChild(el('span', 'c', r.code)); L.appendChild(el('span', 'nm', r.name));
+      var meta = el('span', 'm');
+      if (r.exp && !/^0000/.test(r.exp)) { var d = new Date(r.exp + 'T00:00:00'), ex = el('span', 'ex' + (d < now ? ' bad' : d < soon ? ' warn' : ''), 'до ' + r.exp.split('-').reverse().join('.')); meta.appendChild(ex); }
+      if (r.placed > 0) { meta.appendChild(el('span', 'pl ok', 'Размещено ' + r.placed)); } else if (r.got > 0) { meta.appendChild(el('span', 'pl', 'Не размещено')); }
+      L.appendChild(meta); row.appendChild(L);
+      var R = el('div', 'q'); R.appendChild(el('b', '', String(r.got))); R.appendChild(el('span', '', '/ ' + r.need));
+      row.appendChild(R);
+      r.el = row; list.appendChild(row);
+    });
+    list.appendChild(empty); box.appendChild(list);
+    function apply() {
+      var n = 0;
+      rows.forEach(function (r) { var vis = (F === 'all' || r.st === F) && (!Q || r.code.toLowerCase().indexOf(Q) >= 0 || r.name.toLowerCase().indexOf(Q) >= 0); r.el.style.display = vis ? '' : 'none'; if (vis) { n++; } });
+      empty.style.display = n ? 'none' : '';
+    }
+    apply();
+    tbl.classList.add('bz-acc-hid');
+    tbl.parentNode.insertBefore(box, tbl);
+    // «Закрыть накладную» — оформление; подтверждение WMS остаётся
+    var cl = document.querySelector('input[type=submit][value*="Закрыть"]'); if (cl) { cl.classList.add('bz-acc-close'); cl.removeAttribute('style'); }
+    var hr = document.querySelector('body > hr'); if (hr) { hr.classList.add('bz-acc-hid'); }
+  }
+  // ---------- v4.2: страница «Информация о товаре» (page=order_info) ----------
+  // Разбираем таблицы WMS и показываем то же самое карточкой: фото, название, артикул, остаток на складе,
+  // цена, остатки по магазинам полосками и места хранения. Форма сканирования и ссылка «Назад» остаются родными.
+  function infoNum(s) { var m = /-?\d+(?:[.,]\d+)?/.exec(String(s || '').replace(/\s/g, '')); return m ? parseFloat(m[0].replace(',', '.')) : null; }
+  function infoPage() {
+    var form = document.querySelector('form'); if (!form || document.querySelector('.bz-info')) { return; }
+    var kids = [].slice.call(form.children);
+    var scan = kids.filter(function (t) { return t.tagName === 'TABLE' && t.querySelector('input[name=barcode]'); })[0];
+    if (scan) { scan.classList.add('bz-scanbox'); }
+    var h1 = document.querySelector('h1'); if (h1) { h1.textContent = 'Информация о товаре'; h1.classList.add('bz-info-h1'); }
+    var prod = kids.filter(function (t) { return t.tagName === 'TABLE' && t !== scan && /Артикул/.test(t.textContent); })[0];
+    var afterB = function (re) {
+      var b = kids.filter(function (x) { return x.tagName === 'B' && re.test(x.textContent); })[0]; if (!b) { return null; }
+      var n = b.nextElementSibling; while (n && n.tagName !== 'TABLE') { n = n.nextElementSibling; }
+      return { b: b, t: n };
+    };
+    var stock = afterB(/остатки/i), place = afterB(/располож/i);
+    var hide = function (e) { if (e) { e.classList.add('bz-info-hid'); } };
+    var hr = document.querySelector('body > div > hr'); hide(hr);
+    if (!prod) { return; }   // товар ещё не отсканирован: остаётся только поле поиска
+    var tds = prod.querySelectorAll('td'), info = tds[1] || prod, txt = info.innerText || info.textContent || '';
+    var nm = (info.querySelector('b') || {}).textContent || '';
+    var code = ((/Артикул:\s*([^\n]+)/.exec(txt) || [])[1] || '').trim(), unit = ((/Ед\.?\s*изм:\s*([^\n]+)/.exec(txt) || [])[1] || '').trim().replace(/\.$/, '');
+    var price = ((/Стоимость:\s*([\d.,]+)/.exec(txt) || [])[1] || ''), qty = ((/Кол-во:\s*(-?[\d.,]+)/.exec(txt) || [])[1] || '');
+    var img0 = prod.querySelector('img'), loc = tds[0] ? (tds[0].innerText || tds[0].textContent || '').trim() : '';
+    var msg = document.getElementById('msg'); if (msg && /отсканируйте/i.test(msg.textContent)) { hide(msg); }
+    var el = function (tag, cls, t) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (t != null) { e.textContent = t; } return e; };
+    var box = el('div', 'bz-info');
+    // карточка: фото + название + чипы
+    var card = el('div', 'bz-ic'), ph = el('div', 'bz-ic-img');
+    var noImg = function () { ph.textContent = ''; ph.classList.add('bz-ic-noimg'); ph.innerHTML = '<svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>'; };
+    var setImg = function (u) { var im = new Image(); im.alt = ''; im.onload = function () { ph.classList.remove('bz-ic-noimg'); ph.textContent = ''; ph.appendChild(im); }; im.onerror = function () { if (!ph.querySelector('img')) { noImg(); } }; im.src = u; };
+    noImg();
+    var digits = code.replace(/\D/g, '');
+    if (digits && typeof imgResolve === 'function') { try { imgResolve(digits, img0 ? img0.src : null, function (u) { if (u) { setImg(u); } else if (img0) { setImg(img0.src); } }); } catch (e) { if (img0) { setImg(img0.src); } } }
+    else if (img0) { setImg(img0.src); }
+    var main = el('div', 'bz-ic-main');
+    main.appendChild(el('div', 'bz-ic-nm', nm.trim()));
+    var chips = el('div', 'bz-ic-chips');
+    if (code) { var c1 = el('span', 'bz-ic-chip'); c1.appendChild(el('i', '', 'Арт.')); c1.appendChild(document.createTextNode(' ' + code)); chips.appendChild(c1); }
+    if (unit) { chips.appendChild(el('span', 'bz-ic-chip', unit)); }
+    if (loc) { chips.appendChild(el('span', 'bz-ic-chip bz-ic-loc', loc)); }
+    main.appendChild(chips);
+    card.appendChild(ph); card.appendChild(main); box.appendChild(card);
+    // остатки по магазинам
+    var rows = [], wh = null;
+    if (stock && stock.t) {
+      [].forEach.call(stock.t.querySelectorAll('tr'), function (tr, i) {
+        var c = tr.querySelectorAll('td'); if (c.length < 2) { return; }
+        var n = (c[0].textContent || '').trim(), v = infoNum(c[1].textContent);
+        if (!n || /^магазин$/i.test(n) || v === null) { return; }
+        if (/warehouse/i.test(n)) { wh = v; return; }
+        rows.push({ n: n, v: v, raw: (c[1].textContent || '').trim() });
+      });
+    }
+    var sum = rows.reduce(function (a, r) { return a + Math.max(0, r.v); }, 0);
+    var tiles = el('div', 'bz-ic-tiles');
+    var tile = function (k, v, cls) { var t = el('div', 'bz-ic-t' + (cls ? ' ' + cls : '')); t.appendChild(el('span', 'k', k)); t.appendChild(el('span', 'v', v)); tiles.appendChild(t); };
+    tile('На складе', qty || (wh != null ? String(wh) : '—'), 'dk');
+    tile('В магазинах', rows.length ? String(Math.round(sum * 1000) / 1000) : '—');
+    tile('Цена', price || '—');
+    box.appendChild(tiles);
+    if (stock) {
+      var sec = el('div', 'bz-ic-sec'), h = el('div', 'bz-ic-sh', 'Остатки в магазинах');
+      h.appendChild(el('span', '', String(rows.length))); sec.appendChild(h);
+      var mx = rows.reduce(function (a, r) { return Math.max(a, r.v); }, 0) || 1;
+      if (!rows.length) { sec.appendChild(el('div', 'bz-ic-empty', 'В магазинах этого товара нет')); }
+      rows.slice().sort(function (a, b) { return b.v - a.v; }).forEach(function (r) {
+        var row = el('div', 'bz-ic-row' + (r.v <= 0 ? ' z' : ''));
+        row.appendChild(el('span', 'n', r.n));
+        var bar = el('span', 'b'), fill = el('i'); fill.style.width = Math.max(0, Math.min(100, 100 * r.v / mx)) + '%'; bar.appendChild(fill); row.appendChild(bar);
+        row.appendChild(el('span', 'v', r.raw));
+        sec.appendChild(row);
+      });
+      box.appendChild(sec);
+      hide(stock.b); hide(stock.t);
+    }
+    // места хранения
+    if (place) {
+      var ps = el('div', 'bz-ic-sec'); ps.appendChild(el('div', 'bz-ic-sh', 'Товар уже расположен'));
+      var places = [];
+      if (place.t) { [].forEach.call(place.t.querySelectorAll('td'), function (td) { var v = (td.textContent || '').replace(/\s+/g, ' ').trim(); if (v && places.indexOf(v) < 0) { places.push(v); } }); }
+      if (places.length) { var pc = el('div', 'bz-ic-chips'); places.forEach(function (v) { pc.appendChild(el('span', 'bz-ic-chip bz-ic-place', v)); }); ps.appendChild(pc); }
+      else { ps.appendChild(el('div', 'bz-ic-empty', 'Место хранения не указано')); }
+      box.appendChild(ps);
+      hide(place.b); if (place.t) { hide(place.t); }
+    }
+    hide(prod);
+    // лишние <br> между блоками WMS
+    kids.forEach(function (x) { if (x.tagName === 'BR' && x !== kids[kids.length - 1]) { hide(x); } });
+    if (scan && scan.parentNode) { scan.parentNode.insertBefore(box, scan.nextSibling); } else { form.appendChild(box); }
   }
   // v4.1: стереть количество кега в таблице «Заказник всего» (лист «ЗАКАЗ СКЛАД», колонка магазина).
   // Пишет в таблицу Apps Script владельца таблицы; хенди обращается к нему только через сервер BEREZKA (там ключ).
@@ -3090,7 +3347,7 @@
   function buildRecords() {
     var dash = isDash();
     [].forEach.call(document.querySelectorAll('table'), function (T) {
-      if (inBar(T) || T.querySelector('table') || /\bbz-(rt|stat|docsrc|hdr)\b/.test(T.className) || T.closest('.bz-docs')) { return; }
+      if (inBar(T) || T.querySelector('table') || /\bbz-(rt|stat|docsrc|hdr|acc-hid)\b/.test(T.className) || T.closest('.bz-docs')) { return; }
       var rows = [].slice.call(T.rows || []);
       if (!rows.length) { return; }
       var hc = [].slice.call(rows[0].cells);
@@ -4288,6 +4545,8 @@
     wl('orientationchange', refit);
     wl('load', fit);
 
+    // v4.3: приёмка — до общего оформления таблиц, чтобы взять ссылки и цвета строк из исходной таблицы WMS
+    if (st.dark && qp('page') === 'acceptance' && qp('doc_id') && !qp('barcode')) { try { accPage(); } catch (e) {} }
     if (st.dark) { buildLogin(); if (!isHandy()) { buildDash(); buildRecords(); buildForms(); } buildDocs(); orderForm(); }
     applyTheme(); barSoon(true); paint(); apply();
     try { trackReturn(); } catch (e) {}
@@ -4298,6 +4557,7 @@
     if (st.dark) { try { dopyLink(); } catch (e) {} }
     // v3.140: «Товары с таблицы» внизу «Сушняка»
     if (st.dark) { try { tsStart(); } catch (e) {} }
+    if (st.dark && qp('page') === 'order_info') { try { infoPage(); } catch (e) {} }
     try { var tsm = sessionStorage.getItem('bz-ts-msg'); if (tsm) { sessionStorage.removeItem('bz-ts-msg'); tmo(function () { flash(tsm); }, 400); } } catch (e) {}
     // v3.120: без приближения при вводе — и в режиме «☾ выключен» (вид сайта не меняется, только масштаб не прыгает)
     try { noZoom(); } catch (e) {}
