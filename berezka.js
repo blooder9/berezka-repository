@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.3
+// @version      4.4
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.3';
+  var VER = '4.4';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1915,12 +1915,17 @@
   // остатки — 5 минут, поэтому на остальную работу скрипта это почти не влияет.
   var TS_ID = '1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0', TSK = 'bz-ts-done-v1', TS_AGE = 10 * 60e3;
   var TS_SRC = [
-    { id: 'sir', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?',
+    { id: 'sir', st: '3', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?',
       want: function (name, code) { return ['1523', '1524', '1525', '1526'].indexOf(code) < 0; } },
-    { id: 'keg', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?', liters: true,
-      want: function (name) { return /\(\s*(30|18)\s*[lл]\s*\)/i.test(String(name).replace(/\s+/g, ' ')); } }
+    { id: 'keg', st: '3', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?', liters: true, clear: true,
+      want: function (name) { return /\(\s*(30|18)\s*[lл]\s*\)/i.test(String(name).replace(/\s+/g, ' ')); } },
+    // v4.4: «Выпечка» внизу раздела «Заморозка» — лист «ВЫПЕЧКА(старая)»; без вопроса про единицы, после внесения количество стирается из таблицы
+    { id: 'bake', st: '1', title: 'Выпечка', gid: '1747340795', ask: null, clear: true,
+      want: function () { return true; } }
   ];
-  function tsOn() { return st.dark && onListPage() && qp('storage_type') === '3'; }
+  var TS_STN = { '3': 'Сушняк', '2': 'Охлажденка', '1': 'Заморозка', '0': 'Без типа' };
+  function tsSrcs() { var t = qp('storage_type'); return TS_SRC.filter(function (s) { return s.st === t; }); }
+  function tsOn() { return st.dark && onListPage() && tsSrcs().length > 0; }
   function tsUrl(g, vis) { return 'https://docs.google.com/spreadsheets/d/' + TS_ID + (vis ? '/gviz/tq?tqx=out:csv&headers=0&gid=' : '/export?format=csv&gid=') + g; }
   // видимые строки листа (gviz не отдаёт скрытые): набор кодов и названий
   function tsVis(t) {
@@ -1943,6 +1948,7 @@
       if (!code || !name || seen[code]) { continue; }
       if (vis && !vis[code] && !vis[dopyKey(r[iN])]) { continue; }
       if (!src.want(name, code)) { continue; }
+      name = name.replace(new RegExp('^' + code + '\\s+'), '');
       var raw = String(r[iS] || '').trim(), qm = /\d+(?:[.,]\d+)?/.exec(raw), q = qm ? parseFloat(qm[0].replace(',', '.')) : 0;
       if (!(q > 0)) { continue; }
       seen[code] = 1;
@@ -1971,20 +1977,20 @@
   function tsStart() {
     if (!tsOn()) { return; }
     var shop = dopyShop(); if (!shop) { return; }
-    var doc = qp('doc_id'), S = {}, rt = 0;
+    var doc = qp('doc_id'), S = {}, rt = 0, SRCS = tsSrcs();
     var redraw = function () {
       if (!tsOn() || qp('doc_id') !== doc) { return; }
-      if (TS_SRC.some(function (src) { return S[src.id].csv === undefined || S[src.id].vis === undefined; })) { return; }
+      if (SRCS.some(function (src) { return S[src.id].csv === undefined || S[src.id].vis === undefined; })) { return; }
       clearTimeout(rt);
       rt = tmo(function () {
-        var groups = TS_SRC.map(function (src) { var s = S[src.id]; return { src: src, items: s.csv ? (tsRows(s.csv, shop, s.vis ? tsVis(s.vis) : null, src) || []) : [] }; });
+        var groups = SRCS.map(function (src) { var s = S[src.id]; return { src: src, items: s.csv ? (tsRows(s.csv, shop, s.vis ? tsVis(s.vis) : null, src) || []) : [] }; });
         var codes = []; groups.forEach(function (g) { g.items.forEach(function (it) { codes.push(it.code); }); });
         if (!codes.length) { tsRender([], doc); return; }
         tsStock(codes, function () { if (tsOn() && qp('doc_id') === doc) { tsRender(groups, doc); } });
       }, 60);
     };
-    TS_SRC.forEach(function (src) { S[src.id] = {}; });   // сначала у всех источников, т.к. сохранённая копия отдаётся сразу
-    TS_SRC.forEach(function (src) {
+    SRCS.forEach(function (src) { S[src.id] = {}; });   // сначала у всех источников, т.к. сохранённая копия отдаётся сразу
+    SRCS.forEach(function (src) {
       gsLoad(tsUrl(src.gid), 'bz-gs-ts-' + src.id, TS_AGE, function (t) { if (t !== null || S[src.id].csv === undefined) { S[src.id].csv = t; } redraw(); });
       gsLoad(tsUrl(src.gid, 1), 'bz-gs-tsv-' + src.id, TS_AGE, function (t) { if (t !== null || S[src.id].vis === undefined) { S[src.id].vis = t; } redraw(); });
     });
@@ -2224,7 +2230,7 @@
     top.appendChild(back); w.appendChild(top);
     w.appendChild(el('div', 'bz-tc-shop', dopyShop() || ''));
     var sub = el('div', 'bz-tc-sub', 'Сборка заказа № '); sub.appendChild(el('b', '', doc)); w.appendChild(sub);
-    w.appendChild(el('div', 'bz-tc-chip', 'Сушняк · ' + src.title));
+    w.appendChild(el('div', 'bz-tc-chip', (TS_STN[src.st] || '') + ' · ' + src.title));
     var img = el('div', 'bz-tc-img'); w.appendChild(img);
     imgResolve(String(it.code).replace(/\D/g, ''), null, function (u) { if (u && img.isConnected) { var im = new Image(); im.alt = ''; im.src = u; img.appendChild(im); } else { img.style.display = 'none'; } });
     var box = el('div', 'bz-tc-box'); box.appendChild(el('div', 'bz-tc-nm', it.name));
@@ -2256,7 +2262,7 @@
       skipB.addEventListener('click', function () {
         var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
         e.t = Date.now(); e.s = e.s || {}; e.s[it.code] = 1; jset(TSK, all);
-        try { evPush({ t: 'skip', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
+        try { evPush({ t: 'skip', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: TS_STN[src.st] || '', x: 'Таблица: ' + src.title }); } catch (x) {}
         if (tr && tr.isConnected) {
           tr.classList.add('bz-dop-done'); tr.cells[0].textContent = '–';
           if (!/пропущено/.test(tr.cells[2].textContent)) { tr.cells[2].textContent += ' · пропущено'; }
@@ -2324,30 +2330,32 @@
     w.appendChild(p); w.appendChild(d); w.appendChild(row);
     document.body.appendChild(w);
     no.addEventListener('click', function () { w.remove(); });
+    if (!src.ask) { p.textContent = 'Вношу в накладную'; }
     ok.addEventListener('click', function () {
       if (ok.disabled) { return; }
       ok.disabled = true; no.disabled = true; ok.textContent = 'Вношу…';
-      var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(count)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
+      var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(count)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=' + src.st;
       confirmAddition(u, doc, it.code).then(function () {
         if(dead()) return;
         var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
         e.t = Date.now(); e.c[it.code] = count; if (e.s) { delete e.s[it.code]; } jset(TSK, all);
-        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: count, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
+        try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: count, shop: dopyShop() || '', st: TS_STN[src.st] || '', x: 'Таблица: ' + src.title }); } catch (x) {}
         var fin = function () {
           w.remove(); if (onDone) { onDone(); }
-          var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
+          var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=' + src.st;
           // убираем запись карточки из истории, затем обновляем список
           if (history.state && history.state.bzTs) { try { history.back(); } catch (x) {} tmo(function () { goTo(list, 'replace'); }, 120); }
           else { goTo(list, 'replace'); }
         };
         // v4.1: кег внесён — убираем его количество из таблицы (через сервер BEREZKA), чтобы не заказать повторно
-        if (src.liters) { p.textContent = 'Внесено. Убираю из таблицы…'; tsSheetClear(src, it, doc).then(fin); } else { fin(); }
+        if (src.clear) { p.textContent = 'Внесено. Убираю из таблицы…'; tsSheetClear(src, it, doc).then(fin); } else { fin(); }
       }).catch(function () {
         p.textContent = 'Внесение не подтверждено. Сверьте количество в WMS перед повтором.';
         no.disabled=false; no.textContent='К заказу'; no.onclick=function(){location.replace(listUrlOf(u));}; ok.hidden=true; ok.style.setProperty('display','none','important'); return;
 
       });
     });
+    if (!src.ask) { ok.click(); }   // v4.4: без вопроса про единицы — вносим сразу
   }
   // «Без типа»: под кнопкой «+ Добавить товар» — кнопка «Допы», открывает таблицу «Заказник всего»
   var DOPY_SHEET = 'https://docs.google.com/spreadsheets/d/1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0/edit?usp=sharing';
