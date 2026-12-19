@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Сортировка заказа Берёзка
+// @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.0
-// @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
+// @version      4.1
+// @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
 // @grant        GM_setValue
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.0 β3';
+  var VER = '4.1';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1864,7 +1864,7 @@
       // кеги: в списке — штуки из таблицы; при «Собрать» вносится в литрах: штуки × объём из названия («(30L)» × 2 = 60)
       var lm = src.liters ? /\(\s*(\d+(?:[.,]\d+)?)\s*[lл]\s*\)/i.exec(name) : null, per = lm ? parseFloat(lm[1].replace(',', '.')) : 0;
       if (src.liters && !(per > 0)) { continue; }
-      out.push({ code: code, name: name, qty: Math.round(q * 1000) / 1000, raw: raw, per: per || 0 });
+      out.push({ code: code, name: name, qty: Math.round(q * 1000) / 1000, raw: raw, per: per || 0, col: String(rows[hi][iS] || '').trim() });
     }
     return out;
   }
@@ -1937,6 +1937,25 @@
     var addIn = document.querySelector('input[name=action][value=add_new_offer]'), addF = addIn && addIn.form;
     if (main && main.parentNode) { main.parentNode.insertBefore(tbl, main.nextSibling); }
     else if (addF && addF.parentNode) { addF.parentNode.insertBefore(tbl, addF); }
+  }
+  // v4.1: стереть количество кега в таблице «Заказник всего» (лист «ЗАКАЗ СКЛАД», колонка магазина).
+  // Пишет в таблицу Apps Script владельца таблицы; хенди обращается к нему только через сервер BEREZKA (там ключ).
+  function tsSheetClear(src, it, doc) {
+    var msg = function (t) { try { sessionStorage.setItem('bz-ts-msg', t); } catch (e) {} };
+    var tok = getToken();
+    if (!tok || !window.fetch || !it.col) { msg('Внесено. Из таблицы не убрано — нет входа в скрипт'); return Promise.resolve(); }
+    var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctl) { ctl.abort(); } }, 12000);
+    return fetch(AUTH_URL + 'sheet', { method: 'POST', headers: { 'content-type': 'text/plain' }, signal: ctl ? ctl.signal : undefined,
+      body: JSON.stringify({ token: tok, sheet: src.id, code: it.code, col: it.col, qty: it.qty, doc: doc }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { try { localStorage.removeItem('bz-gs-ts-' + src.id); } catch (e) {} msg('Внесено и убрано из таблицы'); }
+        else if (j && j.err === 'changed') { msg('Внесено. В таблице количество изменилось — не стёрто'); }
+        else if (j && j.err === 'off') { msg('Внесено. Запись в таблицу не настроена'); }
+        else { msg('Внесено. Из таблицы не убрано — проверьте вручную'); }
+      })
+      .catch(function () { msg('Внесено. Из таблицы не убрано — нет связи'); })
+      .then(function () { clearTimeout(tm); });
   }
   // v3.142: позиция из таблицы открывается карточкой, как обычный товар; в накладную — только по «Собрать»
   function tsCard(it, src, doc, already, tr) {
@@ -2050,20 +2069,22 @@
     no.addEventListener('click', function () { w.remove(); });
     ok.addEventListener('click', function () {
       if (ok.disabled) { return; }
-      ok.disabled = true; no.disabled = true;
-      if (typeof sb !== 'undefined' && sb) sb.disabled = true;
-       ok.textContent = 'Вношу…';
+      ok.disabled = true; no.disabled = true; ok.textContent = 'Вношу…';
       var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(count)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
       confirmAddition(u, doc, it.code).then(function () {
         if(dead()) return;
         var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
         e.t = Date.now(); e.c[it.code] = count; if (e.s) { delete e.s[it.code]; } jset(TSK, all);
         try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: count, shop: dopyShop() || '', st: 'Сушняк', x: 'Таблица: ' + src.title }); } catch (x) {}
-        w.remove(); if (onDone) { onDone(); }
-        var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
-        // убираем запись карточки из истории, затем обновляем список
-        if (history.state && history.state.bzTs) { try { history.back(); } catch (x) {} tmo(function () { goTo(list, 'replace'); }, 120); }
-        else { goTo(list, 'replace'); }
+        var fin = function () {
+          w.remove(); if (onDone) { onDone(); }
+          var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
+          // убираем запись карточки из истории, затем обновляем список
+          if (history.state && history.state.bzTs) { try { history.back(); } catch (x) {} tmo(function () { goTo(list, 'replace'); }, 120); }
+          else { goTo(list, 'replace'); }
+        };
+        // v4.1: кег внесён — убираем его количество из таблицы (через сервер BEREZKA), чтобы не заказать повторно
+        if (src.liters) { p.textContent = 'Внесено. Убираю из таблицы…'; tsSheetClear(src, it, doc).then(fin); } else { fin(); }
       }).catch(function () {
         p.textContent = 'Внесение не подтверждено. Сверьте количество в WMS перед повтором.';
         no.disabled=false; no.textContent='К заказу'; no.onclick=function(){location.replace(listUrlOf(u));}; ok.hidden=true; ok.style.setProperty('display','none','important'); return;
@@ -2168,9 +2189,7 @@
     no.addEventListener('click', function () { w.remove(); });
     ok.addEventListener('click', function () {
       if (ok.disabled) { return; }
-      ok.disabled = true; no.disabled = true;
-      if (typeof sb !== 'undefined' && sb) sb.disabled = true;
-       ok.textContent = 'Вношу…';
+      ok.disabled = true; no.disabled = true; sb.disabled = true; ok.textContent = 'Вношу…';
       var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(it.qty)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=3';
       confirmAddition(u, doc, it.code).then(function () {
         if(dead()) return;
@@ -4279,6 +4298,7 @@
     if (st.dark) { try { dopyLink(); } catch (e) {} }
     // v3.140: «Товары с таблицы» внизу «Сушняка»
     if (st.dark) { try { tsStart(); } catch (e) {} }
+    try { var tsm = sessionStorage.getItem('bz-ts-msg'); if (tsm) { sessionStorage.removeItem('bz-ts-msg'); tmo(function () { flash(tsm); }, 400); } } catch (e) {}
     // v3.120: без приближения при вводе — и в режиме «☾ выключен» (вид сайта не меняется, только масштаб не прыгает)
     try { noZoom(); } catch (e) {}
     try { liveStart(); } catch (e) {}
