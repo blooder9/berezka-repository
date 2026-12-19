@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Сортировка заказа Берёзка
 // @namespace    https://github.com/blooder9/my
-// @version      3.144
+// @version      4.0
 // @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -28,12 +28,12 @@
             ln2: '#2d333c', ln3: '#343a44', ln4: '#3a414c', t2: '#aab1bb', dim: '#5b616b', dim2: '#4b515b', act: '#1f1a10', tr: '#1d1416', ta: '#1e1912', tg: '#111d17', tb: '#121a25', grad: 'linear-gradient(180deg,#e8cd92,#d6b36a 55%,#c29d54)', dk1: '#2e2f35', dk2: '#101114', dkfg: '#ffffff', dkmu: '#a9abb3', ac: '#16171a', acfg: '#ffffff', trk: '#2f3038', pf: '#f2f2f5', pt: '#0f1013' },
     dashdark: { bg: '#0f1013', bar: '#17181c', s1: '#1b1c21', s2: '#272830', line: '#2b2c33', tx: '#f2f2f5', mu: '#8f919a', gold: '#ff5a26', gold2: '#f2f2f5', fg: '#ffffff', err: '#ff6b5e',
                 ln2: '#33343c', ln3: '#3d3e47', ln4: '#474853', t2: '#b9bbc3', dim: '#4b4c55', dim2: '#6a6c76', act: '#2a211c', tr: '#2a1a1a', ta: '#2a2218', tg: '#17261e', tb: '#171f2e', grad: 'linear-gradient(180deg,#ff6a38,#f4490f)', dk1: '#2c2d34', dk2: '#1e1f24', dkfg: '#ffffff', dkmu: '#9c9ea7', ac: '#ff5a26', acfg: '#ffffff', trk: '#2f3038', pf: '#f2f2f5', pt: '#0f1013' },
-    dashlight: { bg: '#eceef3', bar: '#ffffff', s1: '#ffffff', s2: '#eaecf2', line: '#e0e3ea', tx: '#16171a', mu: '#6a6d78', gold: '#ff5a26', gold2: '#16171a', fg: '#ffffff', err: '#d9402f',
-                 ln2: '#d6d9e1', ln3: '#c8ccd6', ln4: '#b6bbc8', t2: '#4a4d57', dim: '#b0b4c0', dim2: '#8d919d', act: '#f6ebe4', tr: '#fde5e3', ta: '#fdefd9', tg: '#e0f4e8', tb: '#e0ecfb', grad: 'linear-gradient(180deg,#ff6a38,#f4490f)', dk1: '#2c2d34', dk2: '#1e1f24', dkfg: '#ffffff', dkmu: '#9c9ea7', ac: '#16171a', acfg: '#ffffff', trk: '#e0e3ea', pf: '#16171a', pt: '#ffffff' }
+    dashlight: { bg:'#eef3f6',bar:'#ffffff',s1:'#ffffff',s2:'#e7eef3',line:'#d3dfe6',tx:'#102739',mu:'#465c6d',gold:'#ae410e',gold2:'#102739',fg:'#ffffff',err:'#b12c37',
+                 ln2:'#c9d7df',ln3:'#b7c9d4',ln4:'#86a1b1',t2:'#344c5e',dim:'#617888',dim2:'#526879',act:'#fff0df',tr:'#ffebeb',ta:'#fff3df',tg:'#dff6ec',tb:'#e0efff',grad:'linear-gradient(180deg,#bb490e,#a83b09)',dk1:'#145a58',dk2:'#0b484d',dkfg:'#ffffff',dkmu:'#dcfff6',ac:'#075d59',acfg:'#ffffff',trk:'#dce7eb',pf:'#075d59',pt:'#ffffff'}
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.0 β';
+  var VER = '4.0 β3';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1057,6 +1057,51 @@
     var mo = new MutationObserver(function () { if (document.documentElement) { mo.disconnect(); fn(); } });
     mo.observe(document, { childList: true });
   }
+  // Beta 3. Все правила ограничены светлой темой, в том числе при переключении без перезагрузки.
+  var day = 'html[data-bz=dashlight][data-bz-skin=old] body';
+  var dayCss = `
+@ #bz-bar{box-shadow:0 3px 12px #163c5012!important;border-bottom:2px solid #d5e0e7!important}
+@ #bz-bar button.bz:not(.bz-on):not(:active){background:#edf3f6!important;color:#233f53!important}
+@ #bz-bar button.bz.bz-on{background:#075d59!important;color:white!important}
+@ :is(.bz-docs>.bz-doc,.bz-tile,.bz-head,.bz-qty,.bz-pkc,.bz-scanbox,.bz-addbox,.bz-listh){box-shadow:0 3px 9px #102e4210,inset 0 0 0 2px #1f466218!important}
+@ .bz-tile .k{font-size:21px!important;letter-spacing:0!important;color:#42596a!important}
+@ .bz-tile.dk{background:#0c5353!important}
+@ .bz-tile.dk :is(.k,.v){color:white!important}
+@ .bz-tile .v{font-variant-numeric:tabular-nums}
+@ .bz-tiles .bz-tile:nth-child(3) .v{color:#075b56!important}
+@ table.bz-tbl tr.bz-h :is(td,th){background:#dce7ed!important;color:#304c60!important;letter-spacing:.045em!important}
+@ table.bz-tbl tr.bz-r>td{color:#152e40!important;padding-block:22px!important;font-variant-numeric:tabular-nums}
+@ table.bz-tbl tr.bz-r>td:first-child{box-shadow:inset 6px 0 #b8cbd6!important;color:#465c6d!important}
+@ table.bz-tbl tr.bz-r>td:nth-child(2) a{color:#075b65!important;font-weight:750!important}
+@ table.bz-tbl tr.bz-r>td:nth-child(3){font-weight:500!important;line-height:1.28!important}
+@ table.bz-tbl tr.bz-r>td:nth-child(4){color:#0a2335!important;font-weight:800!important}
+@ table.bz-tbl tr.bz-r>td:nth-child(5){color:#42596b!important}
+@ table.bz-tbl tr.bz-r>td:nth-child(6){color:#385267!important;font-size:30px!important;font-weight:600!important}
+@ table.bz-tbl tr.bz-r.bz4-full>td:nth-child(5){color:#006442!important;background:#d9f4e7!important;font-weight:800!important}
+@ table.bz-tbl tr.bz-r.bz4-short{background:#ffedeb!important}
+@ table.bz-tbl tr.bz-r.bz4-short>td:nth-child(5){background:#ffd9d6!important;color:#a21d28!important;font-weight:800!important}
+@ table.bz-tbl tr.bz-r.bz4-short>td:first-child{box-shadow:inset 9px 0 #c1383e!important}
+@ table.bz-tbl tr.bz-r:active>td{background-color:#0f52661c!important}
+@ table.bz-item .bz-head .bz-nm{color:#102739!important;padding:22px 10px 24px!important;line-height:1.18!important}
+@ .bz-head .bz-kvs{border-top:2px solid #163a521e;padding:16px 0 8px}
+@ .bz-head .bz-kv+.bz-kv{border-left:2px solid #163a521e}
+@ .bz-head .bz-kv .k{color:#3c5669!important;font-size:23px!important;letter-spacing:.04em!important}
+@ .bz-head .bz-kv .v{color:#102739!important;font-variant-numeric:tabular-nums}
+@ .bz-head .bz-kv-rest .v{color:#005d60!important}
+@ .bz-head .bz-kv-rest.bz-stale .v{color:#884300!important;opacity:1!important;text-decoration:underline dotted}
+@ table.bz-item .bz-qty .bz-qrow input,@ .bz-pkc input.bz-pkin{background:#f4f8fa!important;color:#102739!important;box-shadow:inset 0 0 0 3px #8aa6b5!important;font-weight:700!important}
+@ table.bz-item .bz-qty .bz4pick{background:#067052!important;color:#fff!important;box-shadow:none!important;min-height:118px!important}
+@ .bz-acts :is(input,button).bz-sec{color:#a12733!important;background:#fff2f1!important;box-shadow:inset 0 0 0 3px #e6b1b2!important;min-height:116px!important;font-size:34px!important}
+@ .bz-acts :is(input,button).bz-sec.bz-skipbtn{color:#233f53!important;background:white!important;box-shadow:inset 0 0 0 3px #aec2cf!important}
+@ :is(.bz-qty,.bz-acts,.bz-pkc,.bz-scanbox,.bz-addbox) input:focus,@ button.bz:focus-visible{outline:5px solid #007677!important;outline-offset:3px}
+@ :is(.bz-qty,.bz-acts) :is(input[type=submit],input[type=button],button):active{filter:brightness(.88)}
+`.replace(/@ /g, day+' ');
+  PORD.forEach(function(k){
+    var c=k==='u'?'var(--bz-u,163,230,53)':PAL[k].c;
+    var row=day+' table.bz-tbl tr.bz-r.bz-m-'+k+':not(.bz4-short)';
+    dayCss+=row+'{background:linear-gradient(90deg,rgba('+c+',.23),rgba('+c+',.055)),white!important}'+row+'>td:first-child{box-shadow:inset 9px 0 rgb('+c+')!important}';
+  });
+  css.textContent+=dayCss;
   var cssv = document.createElement('style');
   cssv.id = 'bz-vars';
   cssv.textContent = ':root{' + Object.keys(PALS.dark).map(function (k) { return '--bz-' + k + ':' + PALS.dark[k] + ';'; }).join('') + '}' +
@@ -1391,7 +1436,7 @@
   }
 
   // ---------- Копирование скрипта с отметками ----------
-  var HDR = ['// ==UserScript==', '// @name         Берёзка • Сборка 4.0 beta', '// @namespace    https://github.com/blooder9/my', '// @version      __V__', '// @description  Сортировка товаров заказа и аккуратное тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.', '// @match        https://wms.berezka.cy/*', '// @run-at       document-start', '// @grant        GM_setValue', '// @updateURL    https://raw.githubusercontent.com/blooder9/berezka-repository/main/berezka.js', '// @downloadURL  https://raw.githubusercontent.com/blooder9/berezka-repository/main/berezka.js', '// ==/UserScript=='].join('\n') + '\n';
+  var HDR = ['// ==UserScript==', '// @name         Берёзка • Сборка 4.0 beta', '// @namespace    https://github.com/blooder9/my', '// @version      __V__', '// @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.', '// @match        https://wms.berezka.cy/*', '// @run-at       document-start', '// @grant        GM_setValue', '// @updateURL    https://raw.githubusercontent.com/blooder9/berezka-repository/main/berezka.js', '// @downloadURL  https://raw.githubusercontent.com/blooder9/berezka-repository/main/berezka.js', '// ==/UserScript=='].join('\n') + '\n';
   function buildSrc() {
     var ts = MK.ts || Date.now();
     var data = JSON.stringify({ ts: ts, m: MK.m, o: MK.o || {}, n: MK.n || {}, cu: MK.cu || {}, pk: MK.pk || {} }).replace(/\*\//g, '*\\/');
@@ -1664,6 +1709,8 @@
       var sk = secKey(u.code, u.kd), sn = sk ? secName(sk) : '', c2 = u.row.children[1];
       var c1 = u.row.children[0]; if (c1 && (c1.hasAttribute('data-ord') !== !!(ordOn && sn))) { if (ordOn && sn) { c1.setAttribute('data-ord', '1'); } else { c1.removeAttribute('data-ord'); } }
       if (c2 && (c2.getAttribute('data-sec') || '') !== sn) { if (sn) { c2.setAttribute('data-sec', sn); } else { c2.removeAttribute('data-sec'); } }
+      u.row.classList.toggle('bz4-short', !!u.short);
+      u.row.classList.toggle('bz4-full', num(u.need)>0 && num(u.have)>=num(u.need));
       if (u.short) { m = 'r'; }   // недобор в этом заказе: вся строка красная, своя отметка в других заказах не меняется
       PORD.forEach(function (k) { u.row.classList.toggle('bz-m-' + k, k === m); });
       u.row.classList.toggle('bz-w', !m && u.kd === 'bz-w');
@@ -2422,38 +2469,6 @@
     var e = d[id] || { c: {} }; e.c[code] = 1; e.ts = now; d[id] = e; jset(PKEY, d);
   }
   // Запоминаем строку, с которой открыли товар, и то, что товар «обработан» (Собрать / Пропустить / Нет в наличии).
-  function v4Tools(){
-    if(!st.dark || (!onListPage() && !onItemPage())) return;
-    var style=document.createElement('style');
-    style.textContent=[
-      '.bz4quick,.bz4tools{display:flex!important;gap:.45em;flex:1 0 100%;width:100%;margin:0 auto .4em;flex-wrap:wrap;font-size:'+16*calcK()+'px!important}',
-      'body .bz4quick button.bz,body .bz4tools button.bz{font:600 .94em system-ui!important;min-height:3em!important;height:auto!important;padding:.65em .5em!important;flex:1 0 auto!important;border:1px solid var(--bz-ln3)!important;background:var(--bz-s2)!important;color:var(--bz-tx)!important;border-radius:.85em!important;touch-action:manipulation}',
-      'body .bz4quick button:disabled{opacity:.42!important}',
-      'body .bz4tools button.bz[aria-pressed=true],body table.bz-item .bz-qty .bz4pick{background:#087951!important;color:#fff!important;border-color:transparent!important}',
-      'body tr.bz4hide{display:none!important}',
-      '.bz4status{width:100%;font:600 .92em system-ui!important;color:var(--bz-tx)!important;text-align:left;padding:.45em 0}'
-    ].join('');document.head.appendChild(style);
-    if(!onListPage() || !curUs.length)return;
-    var table=curUs[0].row.closest('table'), tools=mkDiv('bz4tools'), status=mkDiv('bz4status');
-    table.parentNode.insertBefore(tools,table); tools.appendChild(status);
-    var mode=0;
-    function refresh(){
-      var done=0,short=0;
-      curUs.forEach(function(u){
-        var full=num(u.need)>0 && num(u.have)>=num(u.need);
-        if(full)done++; if(u.short)short++;
-        var hide=mode===1?full:mode===2?!u.short:false;
-        u.row.classList.toggle('bz4hide',hide);if(u.det)u.det.classList.toggle('bz4hide',hide);
-      });
-      status.textContent='В списке '+curUs.length+'  ·  Полностью '+done+'  ·  Недобор '+short+(navigator.onLine?'':'  ·  Нет сети');
-      tools.querySelectorAll('button').forEach(function(b,i){b.setAttribute('aria-pressed',String(i===mode));});
-    }
-    ['Все','Не собрано','Недобор'].forEach(function(label,i){
-      var b=document.createElement('button'); b.type='button'; b.className='bz';b.textContent=label;
-      b.onclick=function(){mode=i;refresh();};tools.appendChild(b);
-    });
-    wl('online',refresh);wl('offline',refresh);refresh();
-  }
   function trackReturn() {
     if (!st.dark) { return; }
     var now = Date.now(), r = jget(RKEY);
@@ -2945,7 +2960,7 @@
     liveSchedule();
   }
   // ---------- Таблицы-списки, формы загрузки, ссылки-вкладки, главная ----------
-  var EMPTYV = /^[\s \-–—]*$/;
+  var EMPTYV = /^[\s \-–—]*$/;
   function lighten(rgb) {
     var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || '');
     if (!m) { return ''; }
@@ -4066,24 +4081,7 @@
     });
     if (code) { t.setAttribute('data-bz-code', code); }
     if (qtyIn && qBox && !qtyIn.readOnly && !qtyIn.disabled) {
-      var initial=qtyIn.value, quick=div('bz4quick');
       qtyIn.setAttribute('inputmode','decimal');
-      function choose(value){
-        setSel(false); qOrig=value; qBase=num(value); setQ(value); calc();
-      }
-      function preset(title,fn){
-        var b=document.createElement('button'); b.type='button'; b.className='bz'; b.textContent=title;
-        b.addEventListener('click',function(){fn();}); quick.appendChild(b);return b;
-      }
-      [-1,1].forEach(function(step){preset(step>0?'+1':'−1',function(){
-        var v=qtyIn.value.trim(); if(v && !/^\d+([.,]\d+)?$/.test(v)) return;
-        choose(fmt(Math.max(0,(num(v)||0)+step)));
-      });});
-      var plus=preset('+ уп.',function(){if(pval() && (!qtyIn.value || /^\d+([.,]\d+)?$/.test(qtyIn.value))) choose(fmt((num(qtyIn.value)||0)+pval()));});
-      function packLabel(){plus.disabled=!pval();plus.textContent=pval()?'+1 уп. ('+fmt(pval())+')':'+ уп.';}
-      pk.addEventListener('input',packLabel); packLabel();
-      preset('Сброс',function(){choose(initial);});
-      qBox.appendChild(quick);
       mainB.forEach(function(b){if(/собрать|pick/i.test(lab(b))) b.classList.add('bz4pick');});
     }
     td.__bzc = 1;
@@ -4289,7 +4287,11 @@
     hasItem = !!document.querySelector('table.bz-item[data-bz-code]');
     if (hasItem) { try { histAdd(); } catch (e) {} }
     tintItems(); paintSw(); layout();
-    try { v4Tools(); } catch(e) {console.warn("Berezka 4",e);}
+    if (st.dark && onItemPage()) {
+      var pickStyle = document.createElement('style');
+      pickStyle.textContent = 'body table.bz-item .bz-qty .bz4pick{background:#087951!important;color:#fff!important;border-color:transparent!important}';
+      document.head.appendChild(pickStyle);
+    }
     if (hasTable) { try { setLast(clean(location.href).href); } catch (e) {} }
     // После «Добавить» из адреса убираем параметры действия, чтобы обновление страницы не добавило товар ещё раз.
     try {
