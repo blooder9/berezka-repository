@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.6
+// @version      4.7
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.6';
+  var VER = '4.7';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -2284,38 +2284,52 @@
   }
   // «Собрать» в карточке: вопрос про единицы → при «Да» товар вносится в накладную (count — уже в нужных единицах)
   // Действие выполняется один раз. Подтверждение по разнице в заказе.
-  async function confirmAddition(u, doc, code) {
+  // v4.7: opt.anySt — проверяем все разделы накладной (0–3): WMS может положить товар в раздел по его собственному типу хранения.
+  // Ошибка несёт причину (e.bz): 'wms' (текст ошибки WMS в e.wms), 'list', 'qty', 'diff'. При успехе возвращает раздел, куда попал товар.
+  async function confirmAddition(u, doc, code, opt) {
     var list=listUrlOf(u), count=num(new URL(u,location.href).searchParams.get('count'));
     if (!list || !doc || !(count>0) || window.__bzAdding) throw Error('Нет параметров');
     window.__bzAdding=true;
-    async function read(url){
+    var fail=function(k,t){var e=Error(t||k); e.bz=k; return e;};
+    async function read(url, act){
       var ctl=new AbortController(), timer=setTimeout(function(){ctl.abort();},20000);
       try {
         var res=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:ctl.signal});
         var html=await checkedText(res);
-        if (dead() || /class=["'][^"']*\b(?:error|alert-danger)\b/i.test(html)) throw Error('WMS');
+        if (dead()) throw Error('WMS');
+        if (/class=["'][^"']*\b(?:error|alert-danger)\b/i.test(html)) {
+          var e=fail('wms','WMS'); if (act) { try { var el=new DOMParser().parseFromString(html,'text/html').querySelector('.error,.alert-danger'); e.wms=el?tx(el).slice(0,160):''; } catch(x){} } throw e;
+        }
         return html;
       } finally {clearTimeout(timer);}
     }
-    async function snapshot(){
-      var page=new DOMParser().parseFromString(await read(list),'text/html');
+    var cur=new URL(list).searchParams.get('storage_type');
+    var lists=[list];
+    if (opt && opt.anySt) { ['3','2','1','0'].forEach(function(t){ if(t!==cur){ var x=new URL(list); x.searchParams.set('storage_type',t); lists.push(x.href); } }); }
+    async function snapOne(url, must){
+      var page=new DOMParser().parseFromString(await read(url),'text/html');
       var rows=Array.from(page.querySelectorAll('tr')).filter(isProd);
-      if (!rows.length && !Array.from(page.querySelectorAll('tr')).some(function(r){return r.cells.length>=5 && tx(r.cells[1])==='Код' && tx(r.cells[3])==='Надо';})) throw Error('Нет списка');
+      if (!rows.length && !Array.from(page.querySelectorAll('tr')).some(function(r){return r.cells.length>=5 && tx(r.cells[1])==='Код' && tx(r.cells[3])==='Надо';})) { if (must) throw fail('list','Нет списка'); return null; }
       var result=[0,0];
       rows.filter(function(r){return tx(r.cells[1])===String(code);}).forEach(function(r){
         [3,4].forEach(function(k,i){
           var v=tx(r.cells[k]);
-          if (v && !/^\d+([.,]\d+)?$/.test(v)) throw Error('Количество');
+          if (v && !/^\d+([.,]\d+)?$/.test(v)) throw fail('qty','Количество');
           result[i]+=v?num(v):0;
         });
       });
       return result;
     }
+    async function snapshot(){ var out=[]; for (var i=0;i<lists.length;i++){ out.push(i===0 ? await snapOne(lists[i],true) : await snapOne(lists[i],false).catch(function(){return null;})); } return out; }
     try {
       var before=await snapshot();
-      await read(u);
+      await read(u, true);
       var after=await snapshot();
-      if (!after.some(function(v,i){return Math.abs(v-before[i]-count)<0.00001;})) throw Error('Проверить количество');
+      for (var i=0;i<lists.length;i++){
+        var b=before[i], a=after[i]; if(!a) continue; b=b||[0,0];
+        if (a.some(function(v,k){return Math.abs(v-b[k]-count)<0.00001;})) { return new URL(lists[i]).searchParams.get('storage_type'); }
+      }
+      throw fail('diff','Проверить количество');
     } finally {window.__bzAdding=false;}
   }
   function tsAsk(it, src, doc, count, onDone) {
@@ -2338,12 +2352,14 @@
       if (ok.disabled) { return; }
       ok.disabled = true; no.disabled = true; ok.textContent = 'Вношу…';
       var u = location.pathname + '?page=order&term=1&action=add_new_offer&code=' + encodeURIComponent(it.code) + '&count=' + encodeURIComponent(String(count)) + '&doc_id=' + encodeURIComponent(doc) + '&storage_type=' + src.st;
-      confirmAddition(u, doc, it.code).then(function () {
+      confirmAddition(u, doc, it.code, { anySt: true }).then(function (gotSt) {
         if(dead()) return;
         var all = tsDone(), e = all[doc] || (all[doc] = { t: 0, c: {} });
         e.t = Date.now(); e.c[it.code] = count; if (e.s) { delete e.s[it.code]; } jset(TSK, all);
         try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: count, shop: dopyShop() || '', st: TS_STN[src.st] || '', x: 'Таблица: ' + src.title }); } catch (x) {}
+        var other = gotSt && gotSt !== src.st ? 'Внесено в раздел «' + (TS_STN[gotSt] || gotSt) + '». ' : '';
         var fin = function () {
+          if (other) { try { sessionStorage.setItem('bz-ts-msg', other + (sessionStorage.getItem('bz-ts-msg') || '')); } catch (x) {} }
           w.remove(); if (onDone) { onDone(); }
           var list = location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=' + src.st;
           // убираем запись карточки из истории, затем обновляем список
@@ -2352,8 +2368,12 @@
         };
         // v4.1: кег внесён — убираем его количество из таблицы (через сервер BEREZKA), чтобы не заказать повторно
         if (src.clear) { p.textContent = 'Внесено. Убираю из таблицы…'; tsSheetClear(src, it, doc).then(fin); } else { fin(); }
-      }).catch(function () {
-        p.textContent = 'Внесение не подтверждено. Сверьте количество в WMS перед повтором.';
+      }).catch(function (er) {
+        var why = er && er.bz === 'wms' ? 'WMS отказал' + (er.wms ? ': «' + er.wms + '»' : '') + '. '
+          : er && er.bz === 'diff' ? 'Количество ни в одном разделе накладной не изменилось. '
+          : er && er.bz === 'qty' ? 'В списке WMS у этого товара непонятное количество. '
+          : er && er.message ? 'Причина: ' + er.message + '. ' : '';
+        p.textContent = 'Внесение не подтверждено. ' + why + 'Сверьте накладную в WMS перед повтором.';
         no.disabled=false; no.textContent='К заказу'; no.onclick=function(){location.replace(listUrlOf(u));}; ok.hidden=true; ok.style.setProperty('display','none','important'); return;
 
       });
@@ -2466,8 +2486,12 @@
         try { evPush({ t: 'add', doc: doc, code: it.code, item: it.name, qty: it.qty, shop: dopyShop() || '', st: 'Сушняк', x: 'Допы' }); } catch (x) {}
         w.remove();
         goTo(location.pathname + '?page=order&term=1&doc_id=' + encodeURIComponent(doc) + '&storage_type=3', 'replace');
-      }).catch(function () {
-        p.textContent = 'Внесение не подтверждено. Сверьте количество в WMS перед повтором.';
+      }).catch(function (er) {
+        var why = er && er.bz === 'wms' ? 'WMS отказал' + (er.wms ? ': «' + er.wms + '»' : '') + '. '
+          : er && er.bz === 'diff' ? 'Количество ни в одном разделе накладной не изменилось. '
+          : er && er.bz === 'qty' ? 'В списке WMS у этого товара непонятное количество. '
+          : er && er.message ? 'Причина: ' + er.message + '. ' : '';
+        p.textContent = 'Внесение не подтверждено. ' + why + 'Сверьте накладную в WMS перед повтором.';
         no.disabled=false; no.textContent='К заказу'; no.onclick=function(){location.replace(listUrlOf(u));}; ok.hidden=true; ok.style.setProperty('display','none','important'); return;
 
       });
