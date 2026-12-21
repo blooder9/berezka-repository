@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.9
+// @version      4.10
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.9';
+  var VER = '4.10';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -1922,15 +1922,16 @@
   // остатки — 5 минут, поэтому на остальную работу скрипта это почти не влияет.
   var TS_ID = '1vXj1wWjL6GCOqC_0_b36ATlp5c-8ApsAP4CjBykKUv0', TSK = 'bz-ts-done-v1', TS_AGE = 10 * 60e3;
   var TS_SRC = [
-    { id: 'sir', st: '3', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?', clear: true,
+    { id: 'sir', st: '3', title: 'Снеки и Рыба', gid: '1285494613', ask: 'Товар указан в килограммах?', clear: false,
       want: function (name, code) { return ['1523', '1524', '1525', '1526'].indexOf(code) < 0; } },
-    { id: 'keg', st: '3', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?', liters: true, clear: true,
+    { id: 'keg', st: '3', title: 'Кеги', gid: '1520816500', ask: 'Товар указан в литрах?', liters: true, clear: false,
       want: function (name) { return /\(\s*(30|18)\s*[lл]\s*\)/i.test(String(name).replace(/\s+/g, ' ')); } },
     // v4.4: «Выпечка» внизу раздела «Заморозка» — лист «ВЫПЕЧКА(старая)»; без вопроса про единицы, после внесения количество стирается из таблицы
     // v4.9: лист «ВЫПЕЧКА» (вместо «ВЫПЕЧКА(старая)»); скрытые в таблице строки на хенди не показываются
-    { id: 'bake', st: '1', title: 'Выпечка', gid: '716118039', ask: null, clear: true,
+    { id: 'bake', st: '1', title: 'Выпечка', gid: '716118039', ask: null, clear: false,
       want: function () { return true; } }
   ];
+  // v4.10: стирание количества из таблицы выключено (clear: false у всех источников); код оставлен на случай возврата
   var TS_STN = { '3': 'Сушняк', '2': 'Охлажденка', '1': 'Заморозка', '0': 'Без типа' };
   function tsSrcs() { var t = qp('storage_type'); return TS_SRC.filter(function (s) { return s.st === t; }); }
   function tsOn() { return st.dark && onListPage() && tsSrcs().length > 0; }
