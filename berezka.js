@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.13
+// @version      4.15
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.13';
+  var VER = '4.15';
   // Словарь «WMS-артикул -> реальная ссылка на картинку на berezka.cy», собран скрейпингом каталога сайта.
   // Первый приоритет при загрузке картинки в bzPicLoad(); формула «00+артикул» остаётся запасным вариантом
   // для товаров, которых ещё нет в этом словаре (выгрузка каталога продолжается, словарь будет расти).
@@ -2686,14 +2686,28 @@
   // ---------- v3.111: картинки товаров — найденная ссылка запоминается (bz-img-v1), кандидаты проверяются
   // одновременно, а на странице списка картинки всех позиций заранее находятся и прогреваются фоном —
   // так новые магазины и новые товары попадают в кэш сами, без ручной подгрузки.
-  var IMGK = 'bz-img-v1', IMG_NONE_MS = 3 * 864e5, IMG_OK_MS = 30 * 864e5, imgMem = null, imgQ = {};
+  // v4.15: картинки — сначала с нашего сайта (Worker /img/<код>: своё фото из дашборда → berezka.bg → berezka.cy),
+  // потом прежние ссылки berezka.cy. Список своих фото (/imgs, код → время загрузки) обновляется раз в 10 минут:
+  // по нему новое или заменённое фото подхватывается сразу, а не через 30 дней кэша.
+  var IMG_BASE = 'https://dawn-unit-b98a.alexandr9x9.workers.dev/', IMGV_K = 'bz-imgv-v1', imgV = null;
+  function imgVer(d) {
+    if (!imgV) { imgV = jget(IMGV_K) || { t: 0, m: {} }; }
+    if (Date.now() - (imgV.t || 0) > 10 * 60e3 && !imgVer.busy) {
+      imgVer.busy = true;
+      fetch(IMG_BASE + 'imgs', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { if (m && typeof m === 'object') { imgV = { t: Date.now(), m: m }; jset(IMGV_K, imgV); } }).catch(function () {}).then(function () { imgVer.busy = false; });
+    }
+    return (imgV.m || {})[d] || 0;
+  }
+  function imgOwnUrl(d) { var v = imgVer(d); return IMG_BASE + 'img/' + d + (v ? '?v=' + v : ''); }
+  try { localStorage.removeItem('bz-img-v1'); } catch (e) {}   // старый кэш ссылок (до 4.15)
+  var IMGK = 'bz-img-v2', IMG_NONE_MS = 3 * 864e5, IMG_OK_MS = 30 * 864e5, imgMem = null, imgQ = {};
   function imgCache() { if (!imgMem) { imgMem = jget(IMGK) || {}; } return imgMem; }
   function imgPut(d, u) {
     var c = imgCache(); c[d] = [u, Date.now()];
     clearTimeout(imgPut.t); imgPut.t = tmo(function () { try { jset(IMGK, imgMem); } catch (e) {} }, 400);
   }
   function imgCands(d, origSrc) {
-    var cand = [], PM = picmap();
+    var cand = [imgOwnUrl(d)], PM = picmap();
     if (PM.hasOwnProperty(d)) { cand.push('https://berezka.cy/images/berezka/' + PM[d]); }
     cand.push('https://berezka.cy/images/berezka/00' + d + '_1.jpg');
     cand.push('https://berezka.cy/images/berezka/00' + d + '_1.png');
@@ -2703,6 +2717,7 @@
   // cb(url) — первая по приоритету рабочая ссылка, или '' если ни одна не загрузилась
   function imgResolve(d, origSrc, cb) {
     var c = imgCache()[d], now = Date.now();
+    if (c && imgVer(d) && c[0] !== imgOwnUrl(d)) { c = null; }   // есть своё фото (новое или заменённое) — кэш ссылки не используем
     if (c && c[0] && now - c[1] < IMG_OK_MS) { cb(c[0]); return; }
     if (c && !c[0] && now - c[1] < IMG_NONE_MS) { cb(''); return; }
     if (imgQ[d]) { imgQ[d].push(cb); return; }
@@ -2735,7 +2750,7 @@
   function imgWarm(codes) {
     var list = codes.map(function (c) { return String(c).replace(/\D/g, ''); }).filter(function (d, i, a) {
       if (!d || a.indexOf(d) !== i) { return false; }
-      var c = imgCache()[d]; return !(c && Date.now() - c[1] < (c[0] ? IMG_OK_MS : IMG_NONE_MS));
+      var c = imgCache()[d]; if (c && imgVer(d) && c[0] !== imgOwnUrl(d)) { return true; } return !(c && Date.now() - c[1] < (c[0] ? IMG_OK_MS : IMG_NONE_MS));
     });
     var i = 0, run = 0;
     var next = function () {
@@ -2828,7 +2843,7 @@
   // ---------- «Живой» остаток: из «Остаток на складе» (REST) вычитаем «Кол-во (собрано)» по всем открытым
   // накладным склада Warehouse (статус NEW/PICKED) — печать каждой из них отдаёт актуальное (редактируется
   // «мгновенно») собранное количество. Список накладных + печать каждой — тяжёлые запросы, поэтому кэш на SHIP_TTL.
-  var shipError = false, SHIP = {}, SHIPD = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
+  var shipErrAt = 0, shipError = false, SHIP = {}, SHIPD = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
   var SHIP_TTL = 90000;
   try { var sc0 = jget(SHIPK); if (sc0 && sc0.s && Date.now() - sc0.t < SHIP_TTL) { SHIP = sc0.s; SHIPD = sc0.d || {}; shipReady = true; shipAt = sc0.t; } } catch (e) {}
   function parseShipmentDocs(html) {
@@ -2893,6 +2908,7 @@
   }
   function ensureShip(cb) {
     if (shipReady && Date.now()-shipAt<SHIP_TTL) { if (cb) cb(); return; }
+    if (shipError && Date.now()-shipErrAt<60000) { return; }   // v4.14: после ошибки не повторяем тяжёлую загрузку накладных чаще раза в минуту
     if (cb) shipSubs.push(cb);
     if (shipPending) return;
     shipPending = true;
@@ -2920,7 +2936,7 @@
         if (failed) throw Error('Неполные накладные');
         SHIP=ns; SHIPD=nd; shipAt=Date.now(); shipReady=true; shipError=false;
         jset(SHIPK,{t:shipAt,s:SHIP,d:SHIPD});
-      } catch(e) { shipError=true; shipReady=false; }
+      } catch(e) { shipError=true; shipReady=false; shipErrAt=Date.now(); }
       finally {
         shipPending=false;
         if (!dead()) shipSubs.splice(0).forEach(function(fn){try{fn();}catch(e){}});
@@ -3147,21 +3163,24 @@
   }
   // доля собранного по виду сборки (0…1) — для заливки кнопки вида на странице выбора заказа
   function typeProg(href) {
-    var d = (jget(DONEK) || {}), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
+    var d = doneRead(), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
     if (!m1) { return 0; }
     var e = d[m1[1] + '|' + (m2 ? m2[1] : '0')];
     if (!e) { return 0; }
     return e.d ? 1 : Math.max(0, Math.min(1, +e.p || 0));
   }
+  // v4.14: DONEK читаем только при изменении строки в localStorage (раньше JSON.parse ×3 на каждый раздел при каждой перерисовке)
+  var doneC = { raw: null, obj: {} };
+  function doneRead() { var raw = null; try { raw = localStorage.getItem(DONEK); } catch (e) {} if (raw !== doneC.raw) { doneC.raw = raw; try { doneC.obj = JSON.parse(raw || 'null') || {}; } catch (e) { doneC.obj = {}; } } return doneC.obj; }
   function typeDone(href) {
-    var d = (jget(DONEK) || {}), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
+    var d = doneRead(), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
     if (!m1) { return false; }
     var e = d[m1[1] + '|' + (m2 ? m2[1] : '0')];
     return !!(e && e.d);
   }
   // «надо/собрано» по виду сборки — для текстового бейджа на странице выбора заказа (пока не COMPLETED)
   function typeCounts(href) {
-    var d = (jget(DONEK) || {}), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
+    var d = doneRead(), m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
     if (!m1) { return null; }
     var e = d[m1[1] + '|' + (m2 ? m2[1] : '0')];
     // данных ещё нет вообще (раздел не опрошен live-поллингом) — бейдж не показываем;
@@ -3187,12 +3206,25 @@
     a.classList.toggle('bz-p0', !(tpv > 0)); a.classList.toggle('bz-pf', tpv >= 0.999);
     var lbl = a.querySelector('.bz-tl');
     if (!lbl) { for (var cn = a.firstChild; cn; cn = cn.nextSibling) { if (cn.nodeType === 3 && cn.nodeValue.trim()) { lbl = document.createElement('span'); lbl.className = 'bz-tl'; a.insertBefore(lbl, cn); lbl.appendChild(cn); break; } } }
-    if (lbl) { (function (l, pv) { var f = function () { var ra = a.getBoundingClientRect(), rl = l.getBoundingClientRect(); if (!rl.width) { return; } l.style.setProperty('--pl', Math.max(0, Math.min(100, ((ra.left + pv * ra.width) - rl.left) / rl.width * 100)).toFixed(1) + '%'); }; if (l.isConnected) { f(); } window.requestAnimationFrame(f); })(lbl, tpv > 0 ? tpv : 0); }
+    if (lbl) { plQueue(a, lbl, tpv > 0 ? tpv : 0); }
     if (cnt) {
       var pr = document.createElement('span'); pr.className = typeDone(href) ? 'bz-cmp' : 'bz-prog'; pr.textContent = cnt.tot + ' | ' + cnt.got; a.appendChild(pr);
       // v4.13: счётчик тоже двухцветный — белый там, где под ним заливка
-      (function (l, pv) { var f = function () { var ra = a.getBoundingClientRect(), rl = l.getBoundingClientRect(); if (!rl.width) { return; } l.style.setProperty('--pl', Math.max(0, Math.min(100, ((ra.left + pv * ra.width) - rl.left) / rl.width * 100)).toFixed(1) + '%'); }; f(); window.requestAnimationFrame(f); })(pr, tpv > 0 ? tpv : 0);
+      plQueue(a, pr, tpv > 0 ? tpv : 0);
     }
+  }
+  // v4.14: граница двухцветного текста (--pl) считается пачкой в одном кадре: сначала все замеры, потом все записи —
+  // раньше каждый раздел замерял себя сразу после изменения стилей (принудительный пересчёт вёрстки ×40 разделов). Только в светлой теме.
+  var PLQ = [], plRaf = 0;
+  function plQueue(a, l, pv) {
+    if (!st.light) { return; }
+    PLQ.push([a, l, pv]);
+    if (!plRaf) { plRaf = window.requestAnimationFrame(plFlush); }
+  }
+  function plFlush() {
+    plRaf = 0; var q = PLQ; PLQ = [];
+    var m = q.map(function (x) { if (!x[1].isConnected) { return null; } return [x[0].getBoundingClientRect(), x[1].getBoundingClientRect()]; });
+    q.forEach(function (x, i) { var r = m[i]; if (!r || !r[1].width) { return; } var ra = r[0], rl = r[1]; x[1].style.setProperty('--pl', Math.max(0, Math.min(100, ((ra.left + x[2] * ra.width) - rl.left) / rl.width * 100)).toFixed(1) + '%'); });
   }
   function repaintAllTypes() {
     var wrap = document.querySelector('.bz-docs'); if (!wrap) { return; }
@@ -4134,7 +4166,7 @@
     });
     // блоки-подсказки с пунктирной рамкой
     [].forEach.call(body.querySelectorAll('div,p,center,td,span,font'), function (el) {
-      if (inBar(el) || el.classList.contains('bz-t') || el.closest('tr.bz-r, tr.bz-d')) { return; }
+      if (inBar(el) || el.classList.contains('bz-t') || el.closest('tr.bz-r, tr.bz-d, .bz-docs, .bz-tiles, table.bz-tbl')) { return; }   // v4.14: свои блоки не проверяем (getComputedStyle дорогой)
       var bs = getComputedStyle(el).borderTopStyle;
       if (bs === 'dotted' && tx(el) && !el.querySelector('input,table,form,img,button')) {
         el.classList.add('bz-note');
@@ -4788,7 +4820,7 @@
     applyTheme(); barSoon(true); paint(); apply();
     try { trackReturn(); } catch (e) {}
     try { trackDocsReturn(); } catch (e) {}
-    if (st.dark) { decorate(); restylePages(); tightenGap(); wl('load', function () { tightenGap(); }); }
+    if (st.dark) { decorate(); restylePages(); window.requestAnimationFrame(tightenGap); wl('load', function () { window.requestAnimationFrame(tightenGap); }); }   // v4.14: замер — в кадре отрисовки, без лишнего пересчёта вёрстки
     // v3.124: «Допы» временно выключены целиком (кнопка, таблица и запросы к Google-таблице) — вернёмся к ним позже
     // v3.125: кнопка «Допы» в «Без типа» — снова есть (ссылка на таблицу); таблица «Допы» в Сушняке пока выключена
     if (st.dark) { try { dopyLink(); } catch (e) {} }
@@ -5319,7 +5351,7 @@
     // контекст карточки товара
     var pc = document.querySelector('input[name=picked_count]');
     if (pc && pc.form) {
-      var info = pc.closest('td'), txt = info ? (info.innerText || info.textContent) : '', code = (pc.form.querySelector('input[name=offer_code]') || {}).value || q.get('barcode') || '';
+      var info = pc.closest('td'), txt = info ? info.textContent : '', code = (pc.form.querySelector('input[name=offer_code]') || {}).value || q.get('barcode') || '';
       var have = /Уже собрано:\s*([\d.,]+)/.exec(txt), nm = info && info.querySelector('b');
       try { var cx = jget(EVCTX) || {}; cx[doc + '|' + code] = { item: nm ? tx(nm) : '', prev: have ? parseFloat(have[1].replace(',', '.')) : 0, shop: hd.shop, st: hd.st, ts: Date.now() }; var ks = Object.keys(cx); if (ks.length > 60) { delete cx[ks[0]]; } jset(EVCTX, cx); } catch (x) {}
     }
