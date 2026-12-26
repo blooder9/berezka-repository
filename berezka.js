@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.18
+// @version      4.19
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
