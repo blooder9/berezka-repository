@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.16
+// @version      4.17
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.16';
+  var VER = '4.17';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -2426,7 +2426,7 @@
   async function confirmAddition(u, doc, code, opt) {
     var list=listUrlOf(u), count=num(new URL(u,location.href).searchParams.get('count'));
     if (!list || !doc || !(count>0) || window.__bzAdding) throw Error('Нет параметров');
-    window.__bzAdding=true;
+    window.__bzAdding=true; NET.stop(60000);
     var fail=function(k,t){var e=Error(t||k); e.bz=k; return e;};
     async function read(url, act){
       var ctl=new AbortController(), timer=setTimeout(function(){ctl.abort();},20000);
@@ -2472,7 +2472,7 @@
         if (a.some(function(v,k){return Math.abs(v-b[k]-count)<0.00001;})) { return new URL(lists[i]).searchParams.get('storage_type'); }
       }
       throw fail('diff','Проверить количество');
-    } finally {window.__bzAdding=false;}
+    } finally {window.__bzAdding=false; NET.free(0);}
   }
   function tsAsk(it, src, doc, count, onDone) {
     var old = document.getElementById('bz-dopy-ask'); if (old) { old.remove(); }
@@ -2760,6 +2760,47 @@
     };
     tmo(next, 600);
   }
+  // v4.17: фоновые запросы к WMS (остатки, накладные, опрос разделов) идут через одну очередь и уступают человеку.
+  // WMS отвечает на запросы одного входа по очереди, поэтому раньше нажатие ждало, пока закончатся все фоновые (4–5 с).
+  // Теперь: при переходе идущие фоновые запросы обрываются и повторяются позже, новые не начинаются, пока страница открывается
+  // и пока палец на экране. Очередь живёт в window и переживает мягкие переходы.
+  var NET = window.__bzNetQ || (window.__bzNetQ = (function () {
+    var N = { q: [], run: [], hold: 0, touch: 0, tm: 0 };
+    function later(ms) { window.clearTimeout(N.tm); N.tm = window.setTimeout(pump, Math.max(30, ms)); }
+    function pump() {
+      window.clearTimeout(N.tm);
+      var now = Date.now(), gate = Math.max(N.hold, N.touch + 500);
+      N.q = N.q.filter(function (x) { if (x.alive && !x.alive()) { x.no(Error('dropped')); return false; } return true; });
+      if (!N.q.length) { return; }
+      if (now < gate) { later(gate - now); return; }
+      N.q.sort(function (a, b) { return a.prio - b.prio || a.n - b.n; });
+      var next = 0;
+      for (var i = 0; i < N.q.length; i++) {
+        var x = N.q[i]; if (N.run.length >= x.max) { continue; }
+        if (x.at > now) { next = next ? Math.min(next, x.at) : x.at; continue; }
+        N.q.splice(i, 1); i--; start(x);
+      }
+      if (next) { later(next - now); }
+    }
+    function start(x) {
+      var ctl = window.AbortController ? new AbortController() : null, t0 = window.setTimeout(function () { x.late = 1; if (ctl) { ctl.abort(); } }, 20000);
+      x.ctl = ctl; x.late = 0; x.cut = 0; N.run.push(x);
+      var init = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, x.init); if (ctl) { init.signal = ctl.signal; }
+      var end = function () { window.clearTimeout(t0); var k = N.run.indexOf(x); if (k >= 0) { N.run.splice(k, 1); } };
+      window.fetch(x.url, init).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, text: function () { return Promise.resolve(t); } }; }); }).then(function (r) { end(); x.ok(r); pump(); }, function (e) {
+        end();
+        if (x.cut || (!x.late && x.tries < 2)) { if (!x.cut) { x.tries++; } x.at = Date.now() + (x.cut ? 0 : 800); N.q.push(x); } else { x.no(e); }
+        pump();
+      });
+    }
+    var n = 0;
+    // o: prio (меньше — раньше), max (сколько фоновых сразу), wait (не раньше чем через мс), alive() — ещё нужен?
+    N.get = function (url, init, o) { o = o || {}; return new Promise(function (ok, no) { N.q.push({ url: url, init: init || {}, ok: ok, no: no, prio: o.prio || 5, max: o.max || 1, at: Date.now() + (o.wait || 0), alive: o.alive, tries: 0, n: ++n }); pump(); }); };
+    N.stop = function (ms) { N.hold = Date.now() + (ms || 30000); N.run.slice().forEach(function (x) { x.cut = 1; if (x.ctl) { x.ctl.abort(); } }); };   // переход: дорогу человеку
+    N.free = function (ms) { N.hold = Date.now() + (ms || 0); pump(); };
+    ['pointerdown', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, function () { N.touch = Date.now(); }, { capture: true, passive: true }); });
+    return N;
+  })());
   var REST = {}, restSeq = 0, restWaiters = {};
   // v3.111: остатки и «собрано по накладным» запоминаются в localStorage между страницами — при переходе
   // список → товар → список цифры видны сразу, а свежие значения подтягиваются фоном и заменяют их.
@@ -2777,11 +2818,11 @@
     } catch (e) {}
   }
   function fetchRest(codes, seq) {
-    fetch('/br/shops/index.php?page=offers_movement&page2=offers_rest', {
-      method: 'POST', credentials: 'same-origin',
+    NET.get('/br/shops/index.php?page=offers_movement&page2=offers_rest', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'filter_code=' + encodeURIComponent(codes.join(','))
-    }).then(checkedText).then(function (html) {
+    }, { prio: 1, alive: function () { return !dead(); } }).then(checkedText).then(function (html) {
       if(dead()) return;
       var doc = new DOMParser().parseFromString(html, 'text/html'), seen = {};
       var tabs = doc.querySelectorAll('table');
@@ -2840,9 +2881,9 @@
   // ---------- «Живой» остаток: из «Остаток на складе» (REST) вычитаем «Кол-во (собрано)» по всем открытым
   // накладным склада Warehouse (статус NEW/PICKED) — печать каждой из них отдаёт актуальное (редактируется
   // «мгновенно») собранное количество. Список накладных + печать каждой — тяжёлые запросы, поэтому кэш на SHIP_TTL.
-  var shipErrAt = 0, shipError = false, SHIP = {}, SHIPD = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
-  var SHIP_TTL = 90000;
-  try { var sc0 = jget(SHIPK); if (sc0 && sc0.s && Date.now() - sc0.t < SHIP_TTL) { SHIP = sc0.s; SHIPD = sc0.d || {}; shipReady = true; shipAt = sc0.t; } } catch (e) {}
+  var shipError = false, SHIP = {}, SHIPD = {}, shipReady = false, shipAt = 0, shipPending = false, shipSubs = [], shipAskedOnce = false;
+  var SHIP_TTL = 90000, SHIP_OLD = 10 * 60e3;   // v4.17: до 10 минут показываем прошлый расчёт сразу, а свежий подставляется, когда посчитается
+  try { var sc0 = jget(SHIPK); if (sc0 && sc0.s && Date.now() - sc0.t < SHIP_OLD) { SHIP = sc0.s; SHIPD = sc0.d || {}; shipReady = true; shipAt = sc0.t; } } catch (e) {}
   function parseShipmentDocs(html) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var tabs = doc.querySelectorAll('table');
@@ -2903,42 +2944,37 @@
     if (st.key === 'rest' && curUs.length) apply();
     else syncRestColumn(curUs.map(function(u){return u.row;}));
   }
+  function shipFresh() { return shipReady && Date.now() - shipAt < SHIP_TTL; }
+  function shipTake(v) { SHIP = v.s; SHIPD = v.d || {}; shipAt = v.t; shipReady = true; shipError = false; }
   function ensureShip(cb) {
-    if (shipReady && Date.now()-shipAt<SHIP_TTL) { if (cb) cb(); return; }
-    if (shipError && Date.now()-shipErrAt<60000) { return; }   // v4.14: после ошибки не повторяем тяжёлую загрузку накладных чаще раза в минуту
+    if (!shipFresh()) { var sv = jget(SHIPK); if (sv && sv.s && Date.now() - sv.t < SHIP_TTL) { shipTake(sv); } }   // мог досчитать расчёт, начатый на прошлой странице
+    if (shipFresh()) { if (cb) cb(); return; }
+    if (Date.now() - (window.__bzShipErr || 0) < 60000) { shipError = true; shipReady = false; if (cb) cb(); return; }   // v4.14: после ошибки — не чаще раза в минуту
     if (cb) shipSubs.push(cb);
     if (shipPending) return;
     shipPending = true;
-    var ns = {}, nd = {}, index = 0, failed = false;
-    async function read(path) {
-      var controller = new AbortController();
-      var tm = setTimeout(function(){controller.abort();},15000);
-      try { return await checkedText(await fetch('/br/shops/'+path, {signal:controller.signal,credentials:'same-origin',cache:'no-store'})); }
-      finally { clearTimeout(tm); }
-    }
-    (async function(){
-      try {
-        var docs = parseShipmentDocs(await read('index.php?page=load_shipment&page2=load_shipment'));
-        async function worker(){
-          while (!failed && !dead() && index<docs.length) {
-            var d = docs[index++];
-            try {
-              var html = await read('print_doc.php?doc_id='+encodeURIComponent(d.id)+'&hash='+encodeURIComponent(d.hash));
-              if (!addPrintDocSums(html,ns,d,nd)) failed = true;
-            } catch(e){ failed = true; }
-          }
-        }
-        await Promise.all([worker(),worker(),worker()]);
-        if (dead()) return;
-        if (failed) throw Error('Неполные накладные');
-        SHIP=ns; SHIPD=nd; shipAt=Date.now(); shipReady=true; shipError=false;
-        jset(SHIPK,{t:shipAt,s:SHIP,d:SHIPD});
-      } catch(e) { shipError=true; shipReady=false; shipErrAt=Date.now(); }
-      finally {
-        shipPending=false;
-        if (!dead()) shipSubs.splice(0).forEach(function(fn){try{fn();}catch(e){}});
+    (window.__bzShipJob || (window.__bzShipJob = shipJob())).then(function (v) { if (!dead()) { shipTake(v); } }, function () { if (!dead()) { shipError = true; shipReady = false; } }).then(function () {
+      shipPending = false;
+      if (!dead()) shipSubs.splice(0).forEach(function(fn){try{fn();}catch(e){}});
+    });
+  }
+  // v4.17: расчёт по накладным продолжается и после перехода на другую страницу (раньше бросался и начинался заново).
+  // Список накладных держим 5 минут в памяти вкладки, печатные формы — по одной, когда WMS свободна.
+  async function shipJob() {
+    var ns = {}, nd = {};
+    async function read(path, wait) { return await checkedText(await NET.get('/br/shops/' + path, {}, { prio: 3, wait: wait || 0 })); }
+    try {
+      var L = window.__bzShipDocs;
+      if (!L || Date.now() - L.t > 5 * 60e3) { L = { docs: parseShipmentDocs(await read('index.php?page=load_shipment&page2=load_shipment', 1200)), t: Date.now() }; window.__bzShipDocs = L; }
+      for (var i = 0; i < L.docs.length; i++) {
+        var d = L.docs[i];
+        if (!addPrintDocSums(await read('print_doc.php?doc_id='+encodeURIComponent(d.id)+'&hash='+encodeURIComponent(d.hash)), ns, d, nd)) { throw Error('Неполные накладные'); }
       }
-    })();
+      var v = { t: Date.now(), s: ns, d: nd };
+      jset(SHIPK, v); window.__bzShipErr = 0;
+      return v;
+    } catch (e) { window.__bzShipErr = Date.now(); window.__bzShipDocs = null; throw e; }
+    finally { window.__bzShipJob = null; }
   }
   // «Остаток на складе» (REST) минус «собрано» по открытым накладным (SHIP) — то, что показываем в хенди.
   function liveRest(code) {
@@ -3429,7 +3465,7 @@
     });
   }
   // ---------- Страница выбора заказа: тихое фоновое обновление «собрано / надо» по разделам каждые 10 с ----------
-  var LIVE_MS = 1000, LIVE_PAR = 4, liveTm = 0, liveBusy = false;   // v4.11: быстрее — раз в 1 с, по 4 запроса параллельно
+  var LIVE_MS = 1000, LIVE_PAR = 2, liveTm = 0, liveBusy = false;   // v4.11: быстрее — раз в 1 с; v4.17: по 2 запроса, чтобы нажатие не ждало очереди
   function onShopsPage() { return qp('page') === 'order_select'; }
   // v3.137: пока список листают (и ещё 1,2 с после), фоновый опрос разделов не идёт — телефон занят отрисовкой прокрутки
   if (!window.__bzScrollT) { window.__bzScrollT = 1; window.addEventListener('scroll', function () { window.__bzLastScroll = Date.now(); }, { passive: true }); }
@@ -3449,7 +3485,7 @@
   var liveFirst = true;
   // Разбор строк чужой (не текущей) страницы раздела без навигации — тот же формат, что и apply()/calcProg().
   function liveFetchOne(href, cb) {
-    fetch(href, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+    NET.get(href, {}, { prio: 4, max: LIVE_PAR, alive: function () { return !dead() && onShopsPage(); } }).then(function (r) { return r.text(); }).then(function (html) {
       var m1 = /[?&]doc_id=([^&#]*)/.exec(href || ''), m2 = /[?&]storage_type=([^&#]*)/.exec(href || '');
       if (!m1) { cb(); return; }
       var doc;
@@ -4491,6 +4527,7 @@
         if (!REST.hasOwnProperty(acode)) { restValSpan.textContent = '—'; restSub.textContent = 'Остаток не проверен'; return; }
         if (shipError) { restValSpan.textContent='—'; restSub.textContent='Накладные не проверены'; return; }
         if (!shipReady) { ensureShip(finalizeRest); return; }
+        if (!shipFresh() && !shipPending) { ensureShip(finalizeRest); if (shipError) { return; } }
         restValSpan.textContent = liveRest(acode);
         var sub = SHIP.hasOwnProperty(acode) ? Math.round(SHIP[acode] * 100) / 100 : 0;
         restSub.textContent = 'склад ' + REST[acode] + (sub ? ' − накл. ' + sub : '') + (RESTC[acode] ? ' ·кэш' : '');
@@ -4504,7 +4541,7 @@
         restWaiters[acode].push(finalizeRest);
         if (restWaiters[acode].length === 1) { fetchRest([acode], ++restSeq); }
       } else {
-        if (!shipReady) { ensureShip(finalizeRest); }
+        if (!shipFresh()) { ensureShip(finalizeRest); }
         if (RESTC[acode]) {
           if (!restWaiters[acode]) { restWaiters[acode] = []; }
           restWaiters[acode].push(finalizeRest);
@@ -5085,6 +5122,7 @@
     if (to.origin !== location.origin || !/^https?:$/.test(to.protocol)) { return false; }
     if (window.__bzWriting || window.__bzAdding) return true;
     var my = window.__bzNav = (window.__bzNav || 0) + 1;
+    NET.stop();
     softBar(true);
     var write = to.searchParams.has('action') || to.searchParams.has('picked_count');
     if (write) window.__bzWriting = true;
@@ -5096,8 +5134,10 @@
       window.__bzWriting=false;
       got = true;
       swapDoc(o.url, o.html, mode);
+      NET.free(300);
     }).catch(function () {
       if (my !== window.__bzNav) { return; }
+      NET.free(0);
       window.__bzWriting=false;
       softBar(false);
       if (write) {
@@ -5138,6 +5178,7 @@
     if (pgKey(to) === pgKey(location)) { return; }
     var m = window.__bzPF = window.__bzPF || {};
     if (m[to.href] && Date.now() - m[to.href].t < 4000) { return; }
+    NET.stop(4000);
     var p = softFetch(to.href, 'push'); p.catch(function () { delete m[to.href]; });
     m[to.href] = { t: Date.now(), p: p };
   }
