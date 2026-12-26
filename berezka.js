@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Берёзка • Сборка 4.0 beta
 // @namespace    https://github.com/blooder9/my
-// @version      4.17
+// @version      4.18
 // @description  Сортировка товаров заказа и светлое и тёмное оформление страниц wms.berezka.cy. Рассчитано на телефон.
 // @match        https://wms.berezka.cy/*
 // @run-at       document-start
@@ -33,7 +33,7 @@
   };
   var P = {};
   Object.keys(PALS.dark).forEach(function (k) { P[k] = 'var(--bz-' + k + ')'; });
-  var VER = '4.17';
+  var VER = '4.18';
   var st = { key: 'code', dir: -1, dark: true, col: false, tool: 'o', theme: 'dashdark', lang: '', light: false, skin: 'new' };
   try {
     var sv = JSON.parse(localStorage.getItem(SKEY) || '{}');
@@ -931,10 +931,10 @@
     // проценту сборки (--p, 0%..100%, считается в paintTypeState); не начатый раздел — ровно серый (--p не задан = 0%)
     // серый «нетронутого» остатка — фиксированный тёмный (не зависит от темы), чтобы белый текст/иконка
     // всегда читались, даже в светлой теме, где обычный серый (--bz-trk) светлый
-    OS + '.bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
-    OS + '.bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
-    OS + '.bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
-    OS + '.bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
+    OS + '.bz-types a.t-dry{background:linear-gradient(90deg,#d11a05 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
+    OS + '.bz-types a.t-cool{background:linear-gradient(90deg,#1b7fb8 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
+    OS + '.bz-types a.t-frz{background:linear-gradient(90deg,#4a00c9 var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
+    OS + '.bz-types a.t-none{background:linear-gradient(90deg,#c9532b var(--p,0%),#2f3038 var(--p,0%),#2f3038 100%) !important}',
     OS + '.bz-types a:active{filter:brightness(.92) !important}',
     // название раздела — всегда белое (в светлой теме обычный текст тёмный, на цветном фоне было бы нечитаемо)
     OS + '.bz-types a{color:#fff !important}',
@@ -989,6 +989,7 @@
   var FONT_O = 'Onest,' + FF;
   var GOA = 'html[data-bz^=dash][data-bz-skin=old]';   // v3.124: правила списка магазинов — для обеих расцветок
   var GL = 'html[data-bz=dashlight][data-bz-skin=old]';
+  var DD = 'html[data-bz=dashdark][data-bz-skin]';
   css.textContent += [
     // v3.136: фон и цвета — как в ранней «Старой теме» (сплошные поверхности палитры, без стекла, свечения, рамок и бликов) в обеих расцветках
     // палитра: поверхности полупрозрачные (сквозь них видно свечение фона), линии — белые 8 %
@@ -999,10 +1000,10 @@
     GL + '[data-bz-pg=order_select] .bz-listh.bz-act{background-image:none !important;background-color:#fff !important}',
     // v4.11: несобранная часть раздела в светлой теме — белая с серой рамкой (раньше тёмно-серая заливка);
     // надпись двухцветная: белая над заливкой, тёмная над белым (--pl считает paintTypeState), иконка и счётчик — тёмные, пока раздел пуст
-    GL + '[data-bz-pg=order_select] .bz-types a.t-dry.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-cool.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-frz.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
-    GL + '[data-bz-pg=order_select] .bz-types a.t-none.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-dry.t-dry{background:linear-gradient(90deg,#d11a05 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-cool.t-cool{background:linear-gradient(90deg,#1b7fb8 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-frz.t-frz{background:linear-gradient(90deg,#4a00c9 var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
+    GL + '[data-bz-pg=order_select] .bz-types a.t-none.t-none{background:linear-gradient(90deg,#c9532b var(--p,0%),#fff var(--p,0%),#fff 100%) !important}',
     GL + '[data-bz-pg=order_select] .bz-types a.t-dry,' + GL + '[data-bz-pg=order_select] .bz-types a.t-cool,' + GL + '[data-bz-pg=order_select] .bz-types a.t-frz,' + GL + '[data-bz-pg=order_select] .bz-types a.t-none{box-shadow:inset 0 0 0 2px #c3ccd3 !important}',
     GL + '[data-bz-pg=order_select] .bz-types a .bz-tl{background:linear-gradient(90deg,#fff var(--pl,0%),#24313c var(--pl,0%)) !important;-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important;-webkit-text-fill-color:transparent !important}',
     GL + '[data-bz-pg=order_select] .bz-types a.bz-p0.t-dry::before{--icw:' + colorOf(ICO_DRY, '#24313c') + '}',
@@ -1050,10 +1051,10 @@
     GOA + '[data-bz-pg=order_select] .bz-types a.t-none::before{--icw:' + whiteOf(ICO_TYPE) + '}',
     // 5) заливка разделов по проценту сборки — градиенты новой темы (v3.124: без прозрачности); несобранная часть — стекло
     GOA + '[data-bz-pg=order_select] .bz-types a{color:#fff !important;border:0 !important;box-shadow:none !important}',   // v3.124: без рамки — по краям не остаётся незакрашенной полоски
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#710101 0,#FF1E00 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,#14248D 0,#1F98D4 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#34026B 0,#4A00C9 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
-    GOA + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#BA1C00 0,#F89F79 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-dry{background:linear-gradient(90deg,#d11a05 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-cool{background:linear-gradient(90deg,#1b7fb8 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-frz{background:linear-gradient(90deg,#4a00c9 var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
+    GOA + '[data-bz-pg=order_select] .bz-types a.t-none{background:linear-gradient(90deg,#c9532b var(--p,0%),rgba(255,255,255,.05) var(--p,0%),rgba(255,255,255,.05) 100%) !important}',
     GOA + '[data-bz-pg=order_select] .bz-types a > .bz-cmp,' + GOA + '[data-bz-pg=order_select] .bz-types a > .bz-prog{color:#fff !important}',
     // 6) полоса слева у магазина — убрана (v3.126), рамка как у остальных блоков
     GOA + '[data-bz-pg=order_select] .bz-doc::before{display:none !important}',
@@ -1069,7 +1070,12 @@
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act{background-color:var(--bz-s1) !important;background-image:none !important;box-shadow:0 14px 30px -20px rgba(20,20,30,.35) !important;color:var(--bz-mu) !important}',
     GOA + '[data-bz-pg=order_select] .bz-listh.bz-act b{color:var(--bz-tx) !important}',
     // цифры как на сайте: крупные, полужирные, плотные
-    GOA + '[data-bz-pg=order_select] .bz-listh b{font-weight:600 !important;letter-spacing:-.02em !important}'
+    GOA + '[data-bz-pg=order_select] .bz-listh b{font-weight:600 !important;letter-spacing:-.02em !important}',
+    // v4.18: тёмная тема — блоки магазинов, счётчики над списком, шапка (bz-hdr) и пункты меню (bz-menu) цвета #21222a; разделы залиты ровно, без градиента
+    DD + '[data-bz-pg=order_select] .bz-docs > .bz-doc.bz-doc.bz-doc,' + DD + '[data-bz-pg=order_select] .bz-listh.bz-listh.bz-listh{background:#21222a !important}',
+    DD + ' table.bz-hdr.bz-hdr.bz-hdr{background-color:#21222a !important}',
+    DD + ' input:not(.bz).bz-menu.bz-menu[type=button],' + DD + ' input:not(.bz).bz-menu.bz-menu[type=submit],' + DD + ' button:not(.bz).bz-menu.bz-menu{background-color:#21222a !important}',
+    DD + ' input:not(.bz).bz-menu.bz-menu[type=button]:active,' + DD + ' input:not(.bz).bz-menu.bz-menu[type=submit]:active,' + DD + ' button:not(.bz).bz-menu.bz-menu:active{background-color:#2d2f39 !important}'
   ]).join('');
   // ---------- Страница сборки/скана товара (order) — кнопки «Скан» и «Добавить» вместо оранжевой заливки светлые ----------
   var OP = 'html[data-bz^=dash][data-bz-pg=order] ';
